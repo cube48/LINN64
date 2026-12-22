@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LINN64</title>
+<style>
+  /* LINN64. The page is the computer's case (beige plastic or dark gray, switchable); the text boxes are
+     C64-style screens: blue inside, with a thick border in the current game's color (--game). */
+  :root {
+    --screen:#3e31a2; --ink:#a59aff; --ink-hi:#e8e4ff; --dim:#8a7ee6;
+    --game:#7c70da; --game-ink:#000;
+    --mono:"C64 Pro Mono","Pet Me 64","Commodore 64 Pixelized","VT323","DejaVu Sans Mono",ui-monospace,Menlo,Consolas,monospace;
+    --sans:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+  }
+  body.beige { --case:#d9d0b6; --case-hi:#e9e2cc; --case-lo:#b3a988; --case-line:#a49a7a; --case-ink:#3f3828; --case-dim:#7a705a; --well:#c9bfa2; }
+  body.dark  { --case:#252528; --case-hi:#333338; --case-lo:#141416; --case-line:#3d3d43; --case-ink:#d4d4da; --case-dim:#8d8d96; --well:#1c1c1f; }
+  * { box-sizing:border-box; }
+  html, body { background:var(--case); }
+  body { margin:0; min-height:100vh; color:var(--case-ink); font:14px/1.5 var(--sans); transition:background .2s; }
+  main { max-width:1140px; margin:0 auto; padding:18px 22px 30px; }
+
+  /* case: header, keycaps, controls */
+  header { display:flex; align-items:center; gap:10px 18px; flex-wrap:wrap; padding-bottom:6px; margin-bottom:14px; }   /* the cartridge slot (nav) is the divider */
+  /* Case-badge style: upright LINN, a block of straight rainbow stripes, then 64. */
+  .logo h1 { margin:0; display:flex; align-items:center; gap:.28em; font:800 28px/1 var(--sans); letter-spacing:.04em; color:var(--case-ink); }
+  .logo h1 .n { color:var(--game); }
+  .badge { display:grid; grid-template-rows:repeat(8, 1fr); width:1.5em; height:.74em; }
+  .badge i { display:block; }
+  nav { gap:4px; }   /* 16 cartridges: at least 61px each (1036px in all), wider when there is room */
+  .key, nav button, .bar button, .bar select, .card select, #overlay button {
+    font:600 12px/1 var(--sans); text-transform:uppercase; letter-spacing:.05em; color:var(--case-ink);
+    background:var(--case-hi); border:1px solid var(--case-lo); border-radius:4px;
+    box-shadow:0 3px 0 var(--case-lo), inset 0 1px 0 rgba(255,255,255,.25); padding:8px 12px; cursor:pointer; }
+  nav button { border-bottom:4px solid var(--tab, var(--case-lo)); }
+  nav button:hover, .bar button:hover:not(:disabled), .key:hover { filter:brightness(1.06); }
+  nav button.active { background:var(--tab, var(--game)); color:#000; box-shadow:0 1px 0 var(--case-lo); transform:translateY(2px); }
+  /* Game tabs as C64 cartridges: dark plastic shell with chamfered top corners and grip ridges, a label in the
+     game's color, gold edge-connector pins along the bottom. The chosen game is pushed down into the slot. */
+  /* a grid: the cartridges share the full width (at least 61px each), and wrap into equal columns when narrow */
+  nav { order:3; flex-basis:100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(61px, 1fr)); align-items:end; padding-bottom:6px; border-bottom:4px solid var(--case-lo); box-shadow:0 2px 0 var(--case-hi); position:relative; }
+  /* When the cartridges wrap onto several rows (narrow screens), the slot is drawn under the active
+     cartridge's row instead (top set by script), and the rows leave room for the pushed-in cartridge. */
+  nav.wrapped { border-bottom:0; box-shadow:none; row-gap:18px; }
+  nav.wrapped::before { content:''; position:absolute; left:0; right:0; top:var(--slit-y, 100%); height:4px;
+    background:var(--case-lo); box-shadow:0 2px 0 var(--case-hi); }
+  nav button.cart { all:unset; cursor:pointer; position:relative; display:block; min-width:0;
+                    filter:drop-shadow(0 2px 0 rgba(0,0,0,.35)); transition:transform .15s; }
+  nav button.cart .shell { display:flex; flex-direction:column; align-items:stretch; height:56px; padding:0 5px;
+                           background:linear-gradient(#3a3835, #252422); color:#000;
+                           clip-path:polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%, 0 9px); }
+  body.dark nav button.cart .shell { background:linear-gradient(#6a665f, #4a4743); }
+  body.dark nav button.cart .grip { background:repeating-linear-gradient(#807b73 0 1px, #34322f 1px 3px); }
+  nav button.cart .grip { height:9px; margin:3px 6px 3px;
+                          background:repeating-linear-gradient(#4b4844 0 1px, #1c1b19 1px 3px); }
+  nav button.cart .label { flex:1; display:flex; flex-direction:column; justify-content:center; gap:2px; padding:2px 3px;
+                           background:var(--tab); border-radius:2px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.25), inset 0 -8px 0 rgba(0,0,0,.08);
+                           font:800 9.5px/1 var(--sans); letter-spacing:.03em; text-transform:uppercase; text-align:left; }
+  nav button.cart .label { white-space:nowrap; overflow:hidden; }
+  nav button.cart.long .label { font-size:7.5px; letter-spacing:.01em; }
+  nav button.cart .label small { font:700 8px/1 var(--mono); letter-spacing:0; opacity:.7; }
+  nav button.cart .pins { height:6px; margin:3px 8px 0;
+                          background:repeating-linear-gradient(90deg, #d9b54a 0 3px, #1c1b19 3px 5px); border-radius:1px 1px 0 0; }
+  nav button.cart:hover { transform:translateY(-2px); filter:drop-shadow(0 4px 0 rgba(0,0,0,.3)) brightness(1.08); }
+  nav button.cart.active { transform:translateY(8px); filter:drop-shadow(0 0 0 transparent); }
+  nav button.cart.active .label { box-shadow:inset 0 0 0 1px rgba(0,0,0,.25), 0 0 8px var(--tab); }
+  nav button.cart:focus-visible .shell { outline:2px solid var(--game); }
+  /* the MENU key sits in the top right corner, after the case buttons */
+  header .menu { border-bottom:4px solid var(--case-lo); }
+  header .menu.active { background:var(--game); color:#000; box-shadow:0 1px 0 var(--case-lo); transform:translateY(2px); }
+  .themes { margin-left:auto; display:flex; gap:6px; align-items:center; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--case-dim); }
+  .key.on { background:var(--case-ink); color:var(--case); box-shadow:0 1px 0 var(--case-lo); transform:translateY(2px); }
+  .bar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin-bottom:14px; }
+  .bar label { display:flex; gap:6px; align-items:center; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--case-dim); }
+  .bar select, .card select { padding:6px 8px; text-transform:none; }
+  button.primary { background:var(--game) !important; color:var(--game-ink) !important; }
+  button:disabled, select:disabled { opacity:.45; cursor:default; }
+  input[type=checkbox] { accent-color:var(--game); }
+
+  /* C64 screens */
+  .screen { background:var(--screen); color:var(--ink); font:14px/1.5 var(--mono); border:14px solid var(--game);
+            box-shadow:0 0 0 2px var(--case-lo), inset 0 0 0 1px rgba(0,0,0,.25); padding:10px 14px; transition:border-color .25s; }
+  .screen b, .screen kbd, .screen code { color:var(--ink-hi); }
+  .boot { text-transform:uppercase; margin:0 0 8px; }
+  .screen.top { position:relative; }
+  /* game settings: top right corner of the status screen */
+  #gameCfg { position:absolute; top:8px; right:14px; display:flex; gap:14px; text-transform:uppercase; font-size:12px; }
+  #gameCfg [data-game].show { display:flex; gap:14px; }
+  #gameCfg label { color:var(--dim); display:flex; align-items:center; gap:6px; }
+  #gameCfg select { background:var(--screen); color:var(--ink-hi); border:1px solid var(--ink); font:inherit; padding:2px 4px; }
+  #gameCfg button.small { background:var(--game) !important; color:var(--game-ink) !important; border:0; font:inherit; padding:3px 8px; cursor:pointer; text-transform:uppercase; }
+  #gameCfg button.small:disabled { opacity:.45; cursor:default; }
+  #gameCfg button.small.on { outline:2px solid var(--ink-hi); outline-offset:1px; }
+  #gameCfg [data-game].show { align-items:center; }
+  #audioMic { max-width:160px; }
+  @media (max-width:900px) { #gameCfg { position:static; margin:0 0 8px; } }
+  .boot .title { margin-right:1.5ch; }
+  .screen-body { display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+  .screen-body .status { flex:1 1 520px; }
+  #bigScore { text-align:right; text-transform:uppercase; }
+  #bigScore .label { color:var(--game); letter-spacing:.1em; }
+  #bigScore .value { font:700 52px/1 var(--mono); color:var(--ink-hi); letter-spacing:.04em; }
+  #bigScore .sub { color:var(--dim); }
+  .boot .title { color:var(--ink-hi); }
+  .cursor { display:inline-block; width:.65em; height:1em; background:var(--ink); vertical-align:-2px; animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  .status { display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:6px 16px; }
+  .stat { color:var(--ink-hi); }
+  .stat.wide { grid-column:1 / -1; }
+  .stat b { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); font-weight:400; }
+  .ok { color:#8cf59e !important; } .warn { color:#ffe680 !important; } .bad { color:#ff8b8b !important; }
+
+  /* LED surface */
+  #wrap { position:relative; margin-top:16px; }
+  #surface { display:grid; gap:3px; background:#000; padding:10px; user-select:none; touch-action:none; margin:0 auto;
+             border:14px solid var(--game); border-radius:6px; box-shadow:0 0 0 2px var(--case-lo); transition:border-color .25s; }
+  #surface.rotated { width:max-content; }
+  /* games seen from the end (the LinnStrument stands upright): the LinnStrument on the right third,
+     the help and simulator screens beside it */
+  @media (min-width:821px) {
+    #play:has(#surface.rotated) { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); column-gap:18px; align-items:start; }
+    #play:has(#surface.rotated) #wrap { grid-column:2; grid-row:1; justify-self:center; }
+    #play:has(#surface.rotated) .cols { grid-column:1; grid-row:1; grid-template-columns:1fr; margin-top:16px; }
+  }
+  @media (min-width:1400px) { #play:has(#surface.rotated) .cols { grid-template-columns:1fr 1fr; } }
+  #surface:not(.rotated) .cell { aspect-ratio:1; }
+  .cell { border-radius:2px; background:#1b1b1f; min-width:0; }
+  .cell.z-dead { background:#111114; }
+  .cell.z-ctrl { background:#1d1d2b; }
+  .cell.z-pad { background:#28282e; }
+  .cell.z-system { background:#0c0c0d; }
+  .cell.gs { background:#3a3315; }
+  .cell.lit { box-shadow:0 0 8px currentColor; }
+  #zones { display:grid; gap:3px; padding:4px 24px 0; container-type:inline-size; font-size:clamp(8px, calc(29cqi / var(--cols, 27)), 11px); color:var(--case-dim); text-align:center; margin:0 auto; text-transform:uppercase; letter-spacing:.04em; }
+  #zones span { border-top:2px solid var(--game); padding-top:2px; line-height:1.25; min-width:0; display:flex; justify-content:center; align-items:flex-start; overflow-wrap:anywhere; } /* labels wrap between words; the font shrinks with the columns, and only a word wider than its zone breaks */
+  #overlay { position:absolute; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; gap:10px; background:rgba(62,49,162,.92); text-align:center; padding:10px; color:var(--ink-hi); font-family:var(--mono); text-transform:uppercase; border-radius:6px; }
+  #overlay.show { display:flex; }
+
+  /* help screens */
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:20px; }
+  @media (max-width:820px) { .cols { grid-template-columns:1fr; } }
+  .card h2 { font:inherit; margin:0 0 8px; text-transform:uppercase; color:var(--game-ink); background:var(--game); display:inline-block; padding:0 8px; }
+  .card ul { margin:0; padding-left:18px; }
+  .card li { margin:4px 0; }
+  .card li::marker { color:var(--game); }
+  .card p { margin:0 0 6px; }
+  .card label { color:var(--dim); }
+  .sw { display:inline-block; width:11px; height:11px; vertical-align:middle; margin-right:3px; }
+  kbd, code { font:inherit; }
+  kbd { border:1px solid var(--ink); padding:0 4px; }
+  .gamelist li { list-style:none; margin-left:-18px; }
+  #log { background:#000; border:1px solid var(--dim); padding:8px 10px; height:180px; overflow:auto; font:12px/1.4 var(--mono); color:var(--ink); margin:8px 0 0; white-space:pre; }
+  [data-game] { display:none; }
+  [data-game].show { display:revert; }
+  [hidden] { display:none !important; }
+  /* About: a C64 start-up screen over the whole page (light-blue border, blue screen) */
+  #about { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.55); padding:20px; }
+  #about.show { display:flex; }
+  #about .c64 { background:var(--screen); color:var(--ink); border:28px solid #7c70da; max-width:720px; width:100%; padding:22px 26px;
+    font:16px/1.6 var(--mono); box-shadow:0 10px 40px rgba(0,0,0,.5); cursor:default; }
+  #about .c64 p { margin:0 0 1em; color:var(--ink-hi); }
+  #about .c64 .head { text-align:center; text-transform:uppercase; color:var(--ink); }
+  #about .c64 .sign { margin-top:1.4em; }
+  #about .c64 .foot { text-transform:uppercase; color:var(--ink); margin:1.4em 0 0; }
+  #about .c64 a { color:#fff; text-decoration:underline; text-underline-offset:3px; }
+  #about .c64 a:hover { background:var(--ink); color:var(--screen); text-decoration:none; }
+  #about .c64 .lic { color:var(--ink); font-size:13px; margin-top:1.4em; }
+  #about .c64 .hint { color:var(--dim); font-size:12px; text-transform:uppercase; margin:.6em 0 0; }
+</style>
+</head>
+<body class="beige">
+<div id="about" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+  <div class="c64">
+    <p class="head" id="aboutTitle">**** LINN64 <span class="ver"></span> ****</p>
+    <p class="head">16 game slots for the LinnStrument</p>
+    <p>&nbsp;</p>
+    <p>This app is an homage to <a href="https://www.rogerlinndesign.com/" target="_blank">Roger Linn</a>, who gave the world the <a href="https://www.rogerlinndesign.com/linnstrument" target="_blank">LinnStrument</a>, among other marvelous inventions. It's a "thank you" to him and to all LinnStrumentalists around the globe. Author of this app is not affiliated with Roger Linn in any way.</p>
+    <p>Have fun with this 80s-inspired app that turns your LinnStrument into a retro gaming console :-)</p>
+    <p class="sign">Cheers,</p>
+    <p>Jakub (a.k.a. cube48)</p>
+    <p class="lic">© 2026 cube48 · free and open source under the <a href="https://opensource.org/license/mit" target="_blank">MIT License</a></p>
+    <p class="foot">Ready. <span class="cursor"></span></p>
+    <p class="hint">Click or press any key to close</p>
+  </div>
+</div>
+<main>
+  <header>
+    <div class="logo"><h1 aria-label="LINN64"><span aria-hidden="true">LINN</span><span class="badge" id="badge" aria-hidden="true"></span><span class="n" aria-hidden="true">64</span></h1></div>
+    <nav id="tabs"></nav>
+    <div class="themes">Case <button class="key" data-theme="beige">Beige</button><button class="key" data-theme="dark">Dark</button></div>
+    <button id="btnAbout" class="key" title="About LINN64">About</button>
+    <button id="btnMenu" class="key menu" data-id="home" title="Game menu (also shown on the LinnStrument)">☰ Menu</button>
+  </header>
+
+  <div class="bar">
+    <button id="btnConnect" class="primary">Connect LinnStrument</button>
+    <button id="btnRelease" disabled>Release LinnStrument</button>
+    <label>Port <select id="portSel"><option value="">Auto (LinnStrument)</option></select></label>
+    <label>Model <select id="modelSel"><option value="200">LinnStrument 200</option><option value="128">LinnStrument 128</option></select></label>
+    <label><input type="checkbox" id="soundChk" checked> Sound</label>
+    <label id="rotateLbl" hidden><input type="checkbox" id="rotateChk" checked> Rotate view (as seen from the left end)</label>
+  </div>
+
+  <div class="screen top">
+  <div id="gameCfg">
+    <div data-game="pong"><label>Points to win <select id="targetSel"><option>5</option><option selected>7</option><option>9</option><option>11</option><option>13</option></select></label></div>
+    <div data-game="golf"><label>Players <select id="golfPlayers"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <label>Holes <select id="golfHoles"><option selected>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option></select></label></div>
+    <div data-game="bands dream"><label>Sound in</label><button id="audioTab" class="small" title="Listen to another browser tab">Tab</button>
+      <select id="audioMic" title="Listen to a microphone or line input"><option value="">Microphone…</option></select><button id="audioStop" class="small">Stop</button></div>
+    <div data-game="dream"><label title="How much Dream follows the sound">React <select id="dreamReact"><option value="off">Off</option><option value="gentle">Gentle</option><option value="lively">Lively</option></select></label></div>
+    <div data-game="bands"><label>Sensitivity <select id="bandsGain"><option value="-12">-12 dB</option><option value="-9">-9 dB</option><option value="-6">-6 dB</option><option value="-3">-3 dB</option><option value="0" selected>0 dB</option><option value="3">+3 dB</option><option value="6">+6 dB</option><option value="9">+9 dB</option><option value="12">+12 dB</option><option value="15">+15 dB</option><option value="18">+18 dB</option><option value="21">+21 dB</option><option value="24">+24 dB</option></select></label></div>
+    <div data-game="gomoku"><label title="Stones in a row to win">In a row <select id="gomokuK"><option value="4">4</option><option value="5">5</option></select></label><label title="Show where a player can win or make a line that can no longer be stopped">Hints <select id="gomokuHints"><option value="off">Off</option><option value="on">On</option></select></label></div>
+    <div data-game="memo"><label>Players <select id="memoPlayers"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label></div>
+  </div>
+  <p class="boot"><span class="title">**** LINN64 <span class="ver"></span> ****</span><span id="boot">8 game slots 0 loaded</span>. Ready. <span class="cursor"></span></p>
+  <div class="screen-body">
+  <div class="status">
+    <div class="stat"><b>WebMIDI</b><span id="stMidi">Not connected</span></div>
+    <div class="stat"><b>Device</b><span id="stDev">-</span></div>
+    <div class="stat"><b>Model</b><span id="stModel">-</span></div>
+    <div class="stat"><b>Firmware</b><span id="stFw">-</span></div>
+    <div class="stat"><b>User Firmware Mode</b><span id="stMode">-</span></div>
+    <div class="stat"><b>Sound</b><span id="stSound">-</span></div>
+    <div class="stat wide"><b>Game</b><span id="stGame">-</span></div>
+  </div>
+  <!-- big score: bottom right, level with the Game line -->
+  <div id="bigScore" hidden><div class="label">Score</div><div class="value" id="bsValue">0</div><div class="sub" id="bsSub"></div></div>
+  </div>
+  </div>
+
+  <div id="play">
+  <div id="wrap">
+    <div id="surface"></div>
+    <div id="overlay"><div>Game exited. The LinnStrument is back to normal.</div><button id="btnAgain" class="primary">Play again</button></div>
+  </div>
+  <div id="zones"></div>
+
+  <div class="cols">
+    <div class="card screen">
+      <section data-game="home">
+        <h2>Games</h2>
+        <p>The page opens here. A short intro draws LINN64 on the LinnStrument (tap it or press a key to skip); it plays again when the LinnStrument first connects. Then the LinnStrument shows the chosen game's title, in that game's color.</p>
+        <ul>
+          <li><b>Column 1</b> has one pad per game, in rainbow order from the top; games 9 to 16 continue at the top of <b>column 2</b>, in the rainbow colors again. The chosen game's pad blinks. Tap another pad to choose that game, tap the blinking pad to play it.</li>
+          <li><b>Swipe the title</b> up to bring in the next game (the one below; after the bottom of column 1 comes the top of column 2), down for the one above. <b>Tap the title</b> to play.</li>
+          <li><b>Exit:</b> <b>PER-SPL-SET</b> is <span class="sw" style="background:#ff2d2d"></span>red here. Hold it for 1 s (it blinks fast while held) to leave the games and give the LinnStrument back, as with the Exit square in a game's menu.</li>
+          <li>A game's menu returns here (<span class="sw" style="background:#2fe0e0"></span>cyan block).</li>
+        </ul>
+        <ul class="gamelist" id="gameList" style="margin-top:8px"></ul>
+      </section>
+      <section data-game="pong">
+        <h2>Pong: how to play</h2>
+        <ul>
+          <li><b>Points to win:</b> the match opens with <b>TO 7</b> on the LinnStrument. The number blinks: swipe up or down on the LinnStrument to change it (5, 7, 9, 11 or 13; always odd, so a match can't end in a draw), then tap the number to confirm. The same setting is at the top right of the status screen above.</li>
+          <li><b>Pick a color:</b> in your edge column, tap a color (it blinks), then tap it again to confirm. Tap your column again to change your mind.</li>
+          <li><b>Start:</b> when both players are ready, tap the green 2×2 square in the middle. Any other tap in the middle opens the menu, also while choosing colors.</li>
+          <li><b>Paddle:</b> tap or swipe up and down in your edge column. The paddle is 3 cells tall and your finger holds its middle cell.</li>
+          <li><b>Pause:</b> tap anywhere in the middle control area. The columns between your edge and the middle ignore touches. Or press the green <b>SPLIT</b> button. While paused, SPLIT and the green Resume square blink slowly; either one resumes.</li>
+          <li><b>Menu</b> (2×2 squares along the top and bottom edges; the middle rows stay empty, so a second tap where you paused does nothing): <span class="sw" style="background:#2fe05a"></span>Resume / Rematch, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#3a6bff"></span>Colors, <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off (half lit when muted), <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="bricks">
+        <h2>Bricks: how to play</h2>
+        <p>Stand at the <b>left end</b>. Knock down the wall at the far end with the ball. A ball that breaks through bounces around behind the wall.</p>
+        <ul>
+          <li><b>Paddle:</b> tap or slide up and down in column 1, as in Pong. It is 3 pixels tall and your finger holds its middle. The top and bottom pixels send the ball off at an angle; a moving paddle adds a little spin.</li>
+          <li><b>Start:</b> tap the green 2×2 square in the middle (or anywhere in the field). The ball waits on the paddle for a moment, then flies. Column 0 is the ball magazine: one white pixel per spare ball, from the top.</li>
+          <li><b>Bricks</b> are 2 pixels tall. <span class="sw" style="background:#ff8fc8"></span>Pink bricks take two hits. Every brick scores the level number.</li>
+          <li><b>Power-ups</b> (from level 2, one more per level up to 5): a brick that holds one blinks between its own color and the power-up's. Break it and the power-up flies toward you as a fast-blinking pixel in its row; catch it with the paddle.
+            <span class="sw" style="background:#fff"></span>two extra balls (you lose a life only when the last ball is gone),
+            <span class="sw" style="background:#a8ff2e"></span>long 5-pixel paddle for 15 s (it blinks before it shrinks),
+            <span class="sw" style="background:#3a6bff"></span>slower balls for 10 s,
+            <span class="sw" style="background:#2fe05a"></span>a spare ball. Losing a ball ends the power-ups.</li>
+          <li>Three balls per game. Each level has a new wall and a faster ball; after the last one the walls repeat, faster again.</li>
+          <li><b>Pause:</b> tap the field. Columns 2–4 ignore touches. Or press the green <b>SPLIT</b> button. While paused, SPLIT and the green Resume square blink slowly; either one resumes.</li>
+          <li><b>Menu</b> (2×2 squares along the top and bottom edges): <span class="sw" style="background:#2fe05a"></span>Resume / New game, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="pinball">
+        <h2>Pinball: how to play</h2>
+        <p>Stand at the <b>left end</b>: the far end is the top of the table, the ball rolls back toward you.</p>
+        <ul>
+          <li><b>Flippers:</b> the two <span class="sw" style="background:#ff2d2d"></span>red pads in column 1: <b>c1r8</b> (your left) works the left flipper, <b>c1r1</b> (your right) the right one. Each press beeps and the pad flashes white for a moment. The ball drains between the flippers.</li>
+          <li><b>Shoot:</b> row 1 (your right side) is the plunger lane, lit as a spring. The spring fills the lower half of the lane and the ball waits on its tip. Hold <b>c2r1</b> while it blinks: the spring pulls back toward it, the ball with it. Let go to shoot the ball up the lane to the top corner; the longer you hold (up to 1 s), the harder. A shot too weak to reach the top falls back onto the spring, so you can shoot again.</li>
+          <li>The <span class="sw" style="background:#3a6bff"></span>rounded top corners turn the ball across the table. <span class="sw" style="background:#2fe0e0"></span>Bumpers and the <span class="sw" style="background:#e040ff"></span>kickers on both side walls push it away and score 10.</li>
+          <li><b>Balls:</b> three; spare balls are white in column 0 (from PRESET down). An extra ball every 1000 points.</li>
+          <li><b>Start:</b> tap the green 2×2 square, anywhere on the table, or a flipper button.</li>
+          <li><b>Pause:</b> press the green <b>SPLIT</b> button or tap the table. Columns 1–3 ignore touches (except the flipper pads and c2r1). While paused, SPLIT and the green Resume square blink slowly; either one resumes, and the game carries straight on with no countdown.</li>
+          <li><b>Menu</b> (2×2 squares along both long sides): <span class="sw" style="background:#2fe05a"></span>Resume / New game, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="rocket">
+        <h2>Rocket: how to play</h2>
+        <p>Stand in <b>front</b> of the LinnStrument. Your rocket (2 white pixels) flies on the left; aliens come in from the right.</p>
+        <ul>
+          <li><b>Steer:</b> tap or slide in column 1 with your left hand: the rocket moves to your finger's row (a green pixel shows where).</li>
+          <li><b>Fire:</b> the <span class="sw" style="background:#ff2d2d"></span>red pixel in the lower right corner is the fire button: tap it, or hold it to keep firing. Up to 3 yellow shots at once. It flashes white with each shot.</li>
+          <li><b>Pause:</b> tap anywhere else in space. Columns 2–4 ignore touches. Or press the green <b>SPLIT</b> button. While paused, SPLIT and the green Resume square blink slowly; either one resumes.</li>
+          <li><b>Aliens:</b> <span class="sw" style="background:#2fe0e0"></span>drifters fly straight in,
+            <span class="sw" style="background:#a8ff2e"></span>weavers zigzag,
+            <span class="sw" style="background:#e040ff"></span>heavies (2×2) take two hits and turn <span class="sw" style="background:#ff8fc8"></span>pink after the first,
+            <span class="sw" style="background:#ff8a1e"></span>gunners stop, follow your row and fire orange shots (you can shoot those down too). Heavies come from level 2, gunners from level 3. Hit aliens burst into a star, an X, a plus or a ring.</li>
+          <li>Blue dots are passing stars, harmless. Every 20 aliens the level goes up and everything gets faster.</li>
+          <li><b>Rockets:</b> three; column 0 shows the spares (white, from the top). An alien or a shot that hits you costs one: the rocket bursts into a big star or half ring, and the new one blinks while it can't be hit. Extra rockets at 2000, 5500, 10500 points and so on (each one takes longer); at most three spares.</li>
+          <li><b>Start:</b> tap the green 2×2 square, anywhere in space, or the fire pad.</li>
+          <li><b>Menu</b> (2×2 squares along the top and bottom edges): <span class="sw" style="background:#2fe05a"></span>Resume / New game, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="gems">
+        <h2>Gems: how to play</h2>
+        <p>Stand in <b>front</b> of the LinnStrument. The board is 15 columns wide in the middle of the LinnStrument (14 on a 128, from column 2), full of gems in six colors.</p>
+        <ul>
+          <li><b>Swap:</b> tap a gem (it blinks), then tap a neighbor above, below, left or right. Or touch a gem and slide onto its neighbor. Tap the blinking gem again to let it go.</li>
+          <li>If the swap lines up <b>3 or more</b> of one color in a row or column, they flash and are collected; the gems above fall down and new ones drop in from the top. A swap that makes no line is swapped back.</li>
+          <li><b>Cascades:</b> lines made by falling gems are collected too, each one worth more than the last (rising chime). 4 or 5 in a line give a bonus.</li>
+          <li><b>Time:</b> column 1 is the time bar (60 s). Every gem collected adds a little time; in the last 10 s the bar blinks red and ticks. When it runs out, the game is over.</li>
+          <li><b>Levels:</b> every 60 gems the level goes up: the bar fills again, drains faster, and points count more.</li>
+          <li>Stuck for 7 s? Two gems slowly blink: swapping them works. If no swap is possible at all, the board shuffles itself.</li>
+          <li><b>Start:</b> tap the green 2×2 square or anywhere on the board. <b>Pause:</b> tap beside the board: column 1 or the empty sides. Or press the green <b>SPLIT</b> button. While paused, SPLIT and the green Resume square blink slowly; either one resumes.</li>
+          <li><b>Menu</b> (2×2 squares along the top and bottom edges): <span class="sw" style="background:#2fe05a"></span>Resume / New game, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="echo">
+        <h2>Echo: how to play</h2>
+        <p>Stand in <b>front</b> of the LinnStrument. Big colored keys sit in two banks: along the bottom (rows 1–3) and along the top (rows 6–8). Notes rise from left to right along the bottom bank, then on along the top bank.</p>
+        <ul>
+          <li><b>Free play:</b> before a game, all eight keys (a C major scale) are yours to play. The green 2×2 square in the middle starts the game.</li>
+          <li><b>Listen:</b> the LinnStrument plays a melody, lighting each key white as its note sounds.</li>
+          <li><b>Play it back:</b> tap the same keys in the same order. Get it right and the next round adds one note; the playback gets faster as the melody grows.</li>
+          <li><b>Keys:</b> rounds 1–4 use 4 keys (C E G C), rounds 5–8 six, from round 9 all eight. The layout changes with a chime when more keys arrive.</li>
+          <li><b>Mistakes:</b> a wrong key flickers red and the right one blinks white; you lose a life and hear the melody again. Three lives, white in column 0.</li>
+          <li><b>Score:</b> each melody played back scores 10 points per note. Turn the sound on: Echo is much easier by ear.</li>
+          <li><b>Pause:</b> tap column 1; after resuming, the melody plays again. Or press the green <b>SPLIT</b> button. While paused, SPLIT and the green Resume square blink slowly; either one resumes.</li>
+          <li><b>Menu</b> (2×2 squares along the top and bottom edges): <span class="sw" style="background:#2fe05a"></span>Resume / New game, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="dream">
+        <h2>Dream: how to play</h2>
+        <p>Not a game: a meditation visualiser. It draws ever-changing patterns across the whole LinnStrument, generated as it goes, so it rarely shows the same thing twice.</p>
+        <ul>
+          <li><b>Patterns:</b> spirals, rings, turning squares and diamonds, plasma, Julia-set fractals, interference, roses and tunnels, and lines: stripes that turn and grow thicker and thinner, blinds that open and close, woven lines and zigzags, all turning around a slowly wandering center. Each comes with random settings, and is sometimes folded into a kaleidoscope or swirled.</li>
+          <li><b>Colors:</b> bands of color flow through the shapes. Palettes are drawn from the LED colors in harmony: neighboring colors, opposites, triads, the full rainbow, sometimes with dark gaps or a white highlight.</li>
+          <li><b>Changes</b> never cut: the new pattern or palette grows in pad by pad over about 3 seconds, from the center, from the edges, from one side, around, or as sparkles.</li>
+          <li><b>Controls:</b> two columns at each end. Upper left = new colors, lower left = new pattern, upper right = faster, lower right = slower (the pitch of the chime tells the speed). Left alone, the colors change every 20–45 s and the pattern every 40–80 s.</li>
+          <li><b>Water:</b> the middle is like the surface of water. A touch makes waves that ring out from your finger: the harder you strike, the bigger the splash. Hold and press harder and they keep welling up; move your finger across and the waves run ahead of it, like a wake behind a boat. Waves run out past the edges and fade away in about 7 seconds.</li>
+          <li><b>Sound (optional):</b> Dream can follow music. Above, at <b>Sound in</b>, click <b>Tab</b> to share another browser tab's sound (as in Bands), or choose a <b>microphone</b> or line input from the list (the browser asks first; the names of the inputs show once one is allowed). At <b>React</b> choose how much: <b>Gentle</b> (the default) gives each beat a small, smooth push to the flow, and lets louder passages flow somewhat faster and quiet ones slower (compared with the music's own level, so any volume works); <b>Lively</b> does more of both and also sends a soft ring out from the center on the stronger beats; <b>Off</b> ignores the sound. Changes of pattern and colors still come on their own time, so it never turns hectic. <b>Stop</b> ends listening; it also stops when you choose a game other than Bands or Dream.</li>
+          <li><b>Presets:</b> the six upper buttons of column 0 (PER-SPL-SET down to SWITCH 2). <b>Hold</b> one for 2 s to store the current pattern, colors and speed: it blinks, then stays lit in its rainbow color (red at the top to blue). <b>Tap</b> it to bring the preset back, growing in like any change. Presets are kept in this browser. From a preset, the picture keeps evolving as usual.</li>
+          <li><b>Menu:</b> press the green <b>SPLIT</b> button (the picture freezes; SPLIT and Resume blink slowly): <span class="sw" style="background:#2fe05a"></span>Resume, <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="snake">
+        <h2>Snake: how to play</h2>
+        <p>Stand in <b>front</b> of the LinnStrument. The field is columns 2 to the end, all eight rows. The snake (<span class="sw" style="background:#2fe05a"></span>green, <span class="sw" style="background:#ffe14d"></span>yellow head) never stops moving.</p>
+        <ul>
+          <li><b>Turn:</b> tap the field on one side of the snake to turn 90° toward that side. While it moves left or right, tap anywhere above its head to turn up, below to turn down; while it moves up or down, tap left or right of its head. Two quick taps queue two turns.</li>
+          <li><b>Eat:</b> each <span class="sw" style="background:#ff2d2d"></span>red food makes the snake one pixel longer and a little faster. New food appears in a free spot.</li>
+          <li><b>Crash:</b> running into an edge or into itself ends the game (the head turns red).</li>
+          <li><b>Score:</b> the snake's length. Fill the whole field to win.</li>
+          <li><b>Start:</b> tap the green 2×2 square or anywhere in the field. <b>Pause:</b> tap column 1; after resuming, the head blinks for a moment before the snake moves on. Or press the green <b>SPLIT</b> button. While paused, SPLIT and the green Resume square blink slowly; either one resumes.</li>
+          <li><b>Menu</b> (2×2 squares along the top and bottom edges): <span class="sw" style="background:#2fe05a"></span>Resume / New game, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="pool">
+        <h2>Pool: how to play</h2>
+        <p>Stand in <b>front</b> of the LinnStrument. The table fills the right part of the surface (from column 3; from column 4 on a 128); the felt stays dark. The six pockets are lit <span class="sw" style="background:#2fe05a"></span>green: the four corners and the middle of the top and bottom edges. Seven balls sit in a diamond at the far end; the white one is the cue ball.</p>
+        <ul>
+          <li><b>Setup:</b> the LinnStrument shows <b>P1</b> (as in Golf and Memo). The number blinks: swipe up or down to choose 1 or 2 players, tap it to confirm, then tap the blinking green 2×2 square to start. The choice is kept for next time.</li>
+          <li><b>The black ball</b> is the <span class="sw" style="background:#ff2d2d"></span><b>red</b> one in the middle of the diamond (the LEDs have no black; no other ball is red). In 1-player games it is worth 30 instead of 10.</li>
+          <li><b>Aim:</b> tap anywhere on the table: the cue aims at the exact point under your finger. The LinnStrument reports where inside the pad you touch, left to right and bottom to top, so you can shift the aim by rolling or sliding your finger within a pad. Dashed white dots show the line all the way to the cushion, running on through the balls (which keep their own color), so you can aim even when a ball sits right next to the cue ball. Taps further from the cue ball aim more finely.</li>
+          <li><b>Shoot:</b> column 1 is the cue, lit in the shooter's color, with its bottom pad blinking while it waits. Hold it: the power bar climbs from the bottom (green, yellow, red, full after 1.2 s). Let go to shoot.</li>
+          <li><b>1 player:</b> every ball scores 10 (the black one 30), times your run of potting shots in a row. A shot that pots nothing, or sinks the cue ball, costs a miss: five misses (white in column 0, from PER-SPL-SET down) end the game. Clear the table for 50 points, a new rack and a miss back.</li>
+          <li><b>2 players</b> (<span class="sw" style="background:#2fe0e0"></span>cyan and <span class="sw" style="background:#a8ff2e"></span>lime): each ball is a point. Pot a ball and you shoot again; otherwise it's the other player's turn. Column 0 tallies the points: player 1 from PER-SPL-SET down, player 2 from SWITCH 2 up. Four points win.</li>
+          <li><b>Scratch:</b> a sunk cue ball comes back on its starting spot.</li>
+          <li><b>Pause:</b> tap the dark column between the cue and the felt (column 2; columns 2–3 on a 128). Or press the green <b>SPLIT</b> button. While paused, SPLIT and the green Resume square blink slowly; either one resumes.</li>
+          <li><b>Menu</b> (2×2 squares along the top and bottom edges): <span class="sw" style="background:#2fe05a"></span>Resume / Rematch, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#2fe05a"></span>New game (choose players again), <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="golf">
+        <h2>Golf: how to play</h2>
+        <p>One to six players, standing in <b>front</b> of the LinnStrument. 8 to 16 holes, each fitting on one screen: the course is column 3 to the end. The <span class="sw" style="background:#fff"></span>white ball starts at the tee on the left; the <span class="sw" style="background:#2fe05a"></span>green hole sits in open space on the right. <span class="sw" style="background:#3a6bff"></span>Blue walls stick out from the top and bottom edges (on some holes a few stand free); the ball bounces off them and off the course edges, losing a little speed.</p>
+        <ul>
+          <li><b>Setup:</b> the LinnStrument shows <b>P2 H8</b>: players and holes. The number of players blinks first: swipe up or down to change it (1 to 6), tap it to confirm. Then the number of holes blinks (8 to 16): set it the same way and tap it. Then tap the blinking green 2×2 square to tee off. Tap the players number again to go back to it. The same settings are at the top right of the status screen above. The holes get harder as you go: holes 10 to 16 have zigzags, fields of blocks and holes boxed in with one side open.</li>
+          <li><b>Turns:</b> each player plays the hole out in turn from the same tee: P1 <span class="sw" style="background:#2fe0e0"></span>cyan, P2 <span class="sw" style="background:#a8ff2e"></span>lime, P3 <span class="sw" style="background:#ff8a1e"></span>orange, P4 <span class="sw" style="background:#ff8fc8"></span>pink, P5 <span class="sw" style="background:#e040ff"></span>magenta, P6 <span class="sw" style="background:#ff2d2d"></span>red. Each hole starts with its number in yellow, each turn with P1, P2 and so on.</li>
+          <li><b>Aim and putt</b> as in Pool: tap the course and the ball aims at the exact point under your finger (dashed white dots show the line up to a wall or the edge). Column 1 is the putter, lit in your color, with its bottom pad blinking while it waits: hold it and the power bar climbs (green, yellow, red, full after 1.2 s); let go to putt.</li>
+          <li><b>The hole:</b> the ball drops in only if it is rolling gently; too fast and it rolls over the hole.</li>
+          <li><b>Strokes:</b> column 0 counts your strokes on this hole, from PER-SPL-SET down. After 6 strokes your turn ends with 6.</li>
+          <li><b>Winning:</b> after everyone has played, the hole's strokes show in the players' colors (P1:P2:…; with many players on a 128 only the winner shows). The fewest strokes win the hole and that number blinks; if the best score is shared, nobody wins it. Holes won add up to the total score. After the last hole the player with most holes won is the winner (equal: fewer strokes in total).</li>
+          <li><b>Alone:</b> your score is your total of strokes, lower is better. The best for each number of holes is kept, and a new best shows in yellow at the end.</li>
+          <li><b>Pause:</b> tap column 2, or press the green <b>SPLIT</b> button. While paused, SPLIT and the green Resume square blink slowly; either one resumes.</li>
+          <li><b>Menu</b> (2×2 squares along the top and bottom edges): <span class="sw" style="background:#2fe05a"></span>Resume / Rematch, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#2fe05a"></span>New game (back to the setup), <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="blast">
+        <h2>Blast: how to play</h2>
+        <p>One player in <b>front</b> of the LinnStrument. A stack of colors hangs from the right end and keeps growing to the left, toward your shooter. Shoot colors into it and make groups of three.</p>
+        <ul>
+          <li><b>Aim:</b> column 1 has a <span class="sw" style="background:#fff"></span>white pad, the handle, and column 2 the color you shoot next, blinking to its right. Touch column 1 or slide up and down it, and both follow your finger into another row (lane).</li>
+          <li><b>Shoot:</b> tap the blinking color in column 2. The color flies to the right along its row and sticks to the left end of the stack there; a new color to shoot appears.</li>
+          <li><b>Groups:</b> three or more of a color touching each other, in any shape (side by side in a row or one above the other; corners don't count), explode. The group takes all 8 pads around each of its pixels with it, whatever their color. Four or more make a <b>big explosion</b>: it also takes every other pad of the next ring out (those 2 pads away, straight or diagonally). Whatever was behind them falls back toward the right end, as if gravity pulled it there; if that joins another group of three, it explodes too: a chain, worth more points (10 per pixel, times the chain step).</li>
+          <li><b>New lines</b> come in every 6 seconds, moving the whole stack one column to the left. Column 0 counts down the time (yellow pads from PER-SPL-SET down, red for the last 3 seconds), with soft ticks and then 3 beeps.</li>
+          <li><b>Game over</b> when the stack reaches column 2, next to the white pad. Your score slides in from the right and stops in the middle, yellow for a new best.</li>
+          <li><b>Pause:</b> press the green <b>SPLIT</b> button. While paused, SPLIT and the green Resume square blink slowly; either one resumes (after 3, 2, 1).</li>
+          <li><b>Menu</b> (2×2 squares along the top and bottom edges): <span class="sw" style="background:#2fe05a"></span>Resume / New game, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="code">
+        <h2>Code: how to play</h2>
+        <p>The code-breaking game (Mastermind rules) for one player in <b>front</b> of the LinnStrument. Column 1 holds the colors; the board of guesses sits in the middle of the rest (columns 3–15 on a 128, 7–19 on a 200), with the hidden code in its last column, under four <span class="sw" style="background:#fff"></span>white pads. The colors come from six, and a color can be in the code more than once. Crack it in at most 12 guesses.</p>
+        <ul>
+          <li><b>Colors:</b> column 1, rows 1 to 6 from the bottom: <span class="sw" style="background:#ffe14d"></span>yellow, <span class="sw" style="background:#2fe05a"></span>green, <span class="sw" style="background:#2fe0e0"></span>cyan, <span class="sw" style="background:#3a6bff"></span>blue, <span class="sw" style="background:#e040ff"></span>magenta, <span class="sw" style="background:#ff8a1e"></span>orange. Tap one to choose it; the chosen color blinks. Tapping a peg of an earlier guess chooses its color too.</li>
+          <li><b>A guess:</b> the board's first 12 columns hold one guess each, from left to right, in the bottom four rows. The empty pegs of the current column flash the chosen color: tap one to set it there (tap it again with the same color to take it out). The bottom row is peg 1, as in the hidden code.</li>
+          <li><b>Check:</b> when all four pegs are set, the top four pads of the column blink <span class="sw" style="background:#2fe05a"></span>green: tap them. The hints hang from the top row down, one beep each, so a gap separates them from the guesses: first a <span class="sw" style="background:#ff2d2d"></span>red pad for each peg of the right color in the right place (a high beep), then a <span class="sw" style="background:#fff"></span>white pad for each right color in the wrong place (a lower beep). The hints don't tell which pegs they belong to (so they don't line up with them), and no peg counts twice.</li>
+          <li><b>The end:</b> four reds crack the code; after the 12th guess without them the game is lost. Either way the white cover turns over one pad at a time from the bottom, with a rising note each, and the pads above it blink green for a win or red for a loss. Tap anywhere for the menu; a tap beside its squares hides it again and shows the finished board (tap once more for the menu).</li>
+          <li><b>Score:</b> the number of guesses, fewer is better; the best is kept.</li>
+          <li><b>Pause:</b> press the green <b>SPLIT</b> button, or tap beside the board (left or right of it, not column 1). While paused, SPLIT and the green Resume square blink slowly; either one resumes.</li>
+          <li><b>Menu</b> (2×2 squares along the top and bottom edges): <span class="sw" style="background:#2fe05a"></span>Resume / New game, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="gomoku">
+        <h2>Gomoku: how to play</h2>
+        <p>Four in a row (or five) for two players standing in <b>front</b> of the LinnStrument. The board is every pad between the players' columns: columns 2–15 on a 128 (14 × 8), 2–24 on a 200 (23 × 8).</p>
+        <ul>
+          <li><b>Pick a color</b> (as in Pong): player 1 chooses in column 1, player 2 in the last column. Each shows the rainbow, red at the top: tap a color (it blinks), then tap it again to confirm (your column fills with it). Tap your column again to change your mind. A color the other player has confirmed is not offered. Your colors are kept for the next game.</li>
+          <li><b>Start:</b> when both players are ready, tap the green 2×2 square in the middle. Any other tap opens the menu, also while choosing colors.</li>
+          <li><b>Who starts:</b> two dice roll in the middle, each framed in its player's color (player 1's on the left). The higher one starts the first round, and its die blinks. After that the players take turns to start each round.</li>
+          <li><b>A turn:</b> tap an empty pad: it blinks in your color. Tap it again to place your stone, or tap another pad instead. Whose turn it is: player 1's column 1 or player 2's last column lights in their color. The last stone placed flickers off briefly once a second, so you can see the other player's move.</li>
+          <li><b>Winning:</b> four of your stones in a row, a column or a diagonal win the round (longer lines count too); they blink. A full board without one is a draw: the whole board blinks. Then the score shows as <b>P1:P2</b> in your colors, and the next round begins. A tap skips ahead.</li>
+          <li><b>In a row</b> (above): 4 (the default) or 5 stones to win. Five makes a longer, more careful game. A change made during a round applies from the next round.</li>
+          <li><b>Hints</b> (above, or <kbd>H</kbd>): an empty pad that would win for a player, or give them an open line one short of a win (both ends free, so it can no longer be stopped: an open three in 4 in a row), blinks slowly in that player's color. Block it, or play it yourself.</li>
+          <li><b>Pause:</b> press the green <b>SPLIT</b> button, or tap a player's column.</li>
+          <li><b>Menu</b> (2×2 squares along the top and bottom edges): <span class="sw" style="background:#2fe05a"></span>Resume, <span class="sw" style="background:#ffe14d"></span>Restart (score back to 0:0, the dice roll again), <span class="sw" style="background:#3a6bff"></span>Colors (choose again), <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="bands">
+        <h2>Bands: how to play</h2>
+        <p>Not a game: a spectrum visualiser for music playing in <b>another browser tab</b> (a music or video site, for example) or picked up by a <b>microphone</b>. Each column from 1 to the end is one band of the sound, low on the left (40 Hz) to high on the right (16 kHz), evenly spaced in octaves: 16 bands on a 128, 25 on a 200. Each band's middle frequency is written under its column on the simulator (in Hz; 1.2k = 1200 Hz). Each band is a bar from the bottom up.</p>
+        <ul>
+          <li><b>Microphone:</b> above, at <b>Sound in</b>, choose a microphone or line input from the list (or press <kbd>I</kbd> for the default one). The browser asks first; the inputs' names show in the list once one is allowed. The sound is only measured, never played back, so there is no feedback. Raise the sensitivity for a quiet room.</li>
+          <li><b>A tab:</b> play the music in its tab, then click <b>Tab</b> above (or press <kbd>Enter</kbd>). The browser asks which tab to share: pick the music's tab, make sure <b>Also share tab audio</b> is ticked, and click Share. The music keeps playing from its own tab; this page only listens. The browser shows a "sharing" bar while it runs; <b>Stop</b> (or "Stop sharing") ends it. The browser asks each time: a page can never listen to another tab or a microphone on its own. While nothing is heard, a light-blue ripple runs along the bottom row. The same input also drives Dream, and stays on when you switch between the two; choosing any other game stops it.</li>
+          <li><b>Levels:</b> every row is a level, 6 dB apart: from the bottom −48, −42, −36, −30, −24, −18, −12 and −6 dB (at sensitivity 0). A row lights when the band is at least that loud, in that level's color: <span class="sw" style="background:#2fe0e0"></span>light blue (−48 and −42 dB), <span class="sw" style="background:#2fe05a"></span>green (−36, −30), <span class="sw" style="background:#a8ff2e"></span>yellow-green (−24), <span class="sw" style="background:#ffe14d"></span>yellow (−18), <span class="sw" style="background:#ff8a1e"></span>orange (−12) and <span class="sw" style="background:#ff2d2d"></span>red (−6 dB, near full volume). Bars jump up at once and fall back smoothly; the top of each bar stays lit a moment longer, then falls.</li>
+          <li><b>Sensitivity:</b> tap the upper half of the LinnStrument for more (+3 dB a tap), the lower half for less; the new value shows for a moment. The same setting is at the top right of the status screen above. Use it when the bars stay low or are always full: the level depends on the tab's own volume.</li>
+          <li><b>Menu:</b> press the green <b>SPLIT</b> button; the bars stop while it is shown. <span class="sw" style="background:#2fe05a"></span>Resume, <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+          <li>Works in Chrome and Edge. Sharing a window or the whole screen gives no sound on Linux; share a tab.</li>
+        </ul>
+      </section>
+      <section data-game="memo">
+        <h2>Memo: how to play</h2>
+        <p>The memory card game for one to six players, standing in <b>front</b> of the LinnStrument. 32 cards lie face down as <span class="sw" style="background:#fff"></span>white pixels: 4 rows of 8 with an empty pad between neighbours. On a 128 they fill the whole surface; on a 200 they sit in the middle. There are only eight colors, so each color is on four cards (two pairs): any two cards of the same color make a pair.</p>
+        <ul>
+          <li><b>Setup:</b> the LinnStrument shows <b>P2</b>. Swipe up or down to set the number of players (1 to 6) and tap the number to confirm, then tap the blinking green 2×2 square to deal. The same setting is at the top right of the status screen above.</li>
+          <li><b>A turn:</b> tap a card to see its color, then tap a second one. Same color: a point, the two cards blink and go, and you play again. Different colors: both stay shown for a moment, so everyone can remember them, then they turn white again and the next player plays (their number shows briefly).</li>
+          <li><b>Whose turn:</b> column 0 has one pad per player from PER-SPL-SET down; the player's pad whose turn it is is lit.</li>
+          <li><b>Winning:</b> when every pair is found, the player with most pairs wins (a shared best is a tie). <b>Alone</b>, your score is the number of tries (two cards turned over is one try); fewer is better and the best is kept.</li>
+          <li><b>Pause:</b> press the green <b>SPLIT</b> button, or on a 200 tap beside the cards. While paused, SPLIT and the green Resume square blink slowly; either one resumes.</li>
+          <li><b>Menu</b> (2×2 squares along the top and bottom edges): <span class="sw" style="background:#2fe05a"></span>Resume / Rematch, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#2fe05a"></span>New game (back to the setup), <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off, <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+        </ul>
+      </section>
+      <section data-game="stack">
+        <h2>Stack: how to play</h2>
+        <p>Stand at the <b>left end</b> of the LinnStrument. The well runs away from you: its bottom is next to column 1, new pieces appear at the far end. A full line is a column of 8 lights.</p>
+        <ul>
+          <li><b>Controls</b> are the buttons in column 0 (the left panel):
+            <b>PER-SPL-SET</b> <span class="sw" style="background:#fff"></span>move left,
+            <b>PRESET</b> <span class="sw" style="background:#fff"></span>move right,
+            <b>SPLIT</b> rotate (lit in the falling piece's color),
+            <b>SWITCH 2</b> <span class="sw" style="background:#e040ff"></span>drop faster.
+            Each tap moves one lane. The piece falls faster only while you hold "drop faster" down.</li>
+          <li><b>Start:</b> tap the green 2×2 square in the middle of the well (any other tap in the well, or a lit button, works too).</li>
+          <li>Column 1 lights the lanes the falling piece covers.</li>
+          <li><b>Pause:</b> tap the well. Columns 1–3 ignore touches.</li>
+          <li><b>Menu</b> (2×2 squares along both long sides of the well; the middle lanes stay empty, so a second tap where you paused does nothing): <span class="sw" style="background:#2fe05a"></span>Resume / New game, <span class="sw" style="background:#ffe14d"></span>Restart, <span class="sw" style="background:#2fe0e0"></span>Games, <span class="sw" style="background:#fff"></span>Sound on/off (half lit when muted), <span class="sw" style="background:#ff2d2d"></span>Exit (hold 1 s).</li>
+          <li>On a 200 the far end shows the next piece, blinking slowly.</li>
+        </ul>
+      </section>
+    </div>
+    <div class="card screen">
+      <h2>Simulator and keyboard</h2>
+      <ul>
+        <li>Click or drag on the grid as if it were the surface (touchscreens work too).</li>
+        <li data-game="pong">Setup: <kbd>↑</kbd>/<kbd>↓</kbd> change, <kbd>Enter</kbd> confirm. Then <kbd>W</kbd>/<kbd>S</kbd> left paddle, <kbd>↑</kbd>/<kbd>↓</kbd> right paddle, <kbd>Space</kbd> start or resume, <kbd>P</kbd> menu.</li>
+        <li data-game="bricks"><kbd>↑</kbd>/<kbd>↓</kbd> or <kbd>W</kbd>/<kbd>S</kbd> paddle, <kbd>Space</kbd> start, pause or resume, <kbd>P</kbd> menu.</li>
+        <li data-game="pinball"><kbd>←</kbd>/<kbd>Z</kbd> left flipper, <kbd>→</kbd>/<kbd>/</kbd> right flipper, hold <kbd>↓</kbd> or <kbd>Space</kbd> to pull the spring, <kbd>P</kbd> menu. You can also click c1r8, c1r1, c2r1 and SPLIT.</li>
+        <li data-game="rocket"><kbd>↑</kbd>/<kbd>↓</kbd> (or <kbd>W</kbd>/<kbd>S</kbd>) steer, hold <kbd>Space</kbd> to fire, <kbd>P</kbd> pause.</li>
+        <li data-game="gems">Arrows (or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>) move a cyan cursor, <kbd>Space</kbd> picks a gem and swaps it with the next one picked, <kbd>P</kbd> pause.</li>
+        <li data-game="echo"><kbd>1</kbd>–<kbd>8</kbd> play the keys from the lowest note up, <kbd>Space</kbd> starts, <kbd>P</kbd> pause.</li>
+        <li data-game="dream"><kbd>←</kbd> new pattern, <kbd>→</kbd> new colors, <kbd>↑</kbd>/<kbd>↓</kbd> faster/slower, <kbd>1</kbd>–<kbd>6</kbd> recall a preset, <kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>6</kbd> store it, <kbd>Enter</kbd> listen to a tab, <kbd>I</kbd> listen to the microphone, <kbd>Space</kbd> menu. Click or drag in the middle for waves.</li>
+        <li data-game="stack"><kbd>←</kbd>/<kbd>→</kbd> move, <kbd>↑</kbd> rotate, hold <kbd>↓</kbd> or <kbd>Space</kbd> to drop faster (Space also starts), <kbd>P</kbd> pause. You can also click the lit buttons in column 0.</li>
+        <li data-game="snake">Arrows (or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>) turn the snake that way, <kbd>Space</kbd> starts, <kbd>P</kbd> pause.</li>
+        <li data-game="pool">Setup: <kbd>↑</kbd>/<kbd>↓</kbd> change the number of players, <kbd>Enter</kbd> confirm, <kbd>Space</kbd> starts. Then arrows turn the aim (<kbd>Shift</kbd> for fine steps), hold <kbd>Space</kbd> to charge and let go to shoot, <kbd>P</kbd> pause.</li>
+        <li data-game="golf">Setup: <kbd>↑</kbd>/<kbd>↓</kbd> change the blinking number, <kbd>Enter</kbd> confirm, <kbd>Backspace</kbd> back. Then arrows turn the aim (<kbd>Shift</kbd> for fine steps), hold <kbd>Space</kbd> to charge and let go to putt, <kbd>P</kbd> pause.</li>
+        <li data-game="blast"><kbd>↑</kbd>/<kbd>↓</kbd> aim, <kbd>→</kbd> or <kbd>Space</kbd> shoot (Space also starts), <kbd>P</kbd> pause.</li>
+        <li data-game="code"><kbd>1</kbd>–<kbd>6</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> choose a color, <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> set it in peg 1–4 (from the bottom), <kbd>Space</kbd> fills the next empty peg, <kbd>Backspace</kbd> takes the last one out, <kbd>Enter</kbd> checks the guess (Space and Enter also start), <kbd>P</kbd> pause; after a game <kbd>P</kbd> shows or hides the menu.</li>
+        <li data-game="gomoku">Arrows choose a pad, <kbd>Space</kbd> places your stone there (colors are chosen by clicking the edge columns); <kbd>Space</kbd> also starts and skips to the next round, <kbd>H</kbd> hints on/off, <kbd>P</kbd> pause.</li>
+        <li data-game="bands"><kbd>Enter</kbd> choose the tab to listen to, <kbd>I</kbd> listen to the microphone, <kbd>↑</kbd>/<kbd>↓</kbd> more or less sensitive, <kbd>Space</kbd> or <kbd>P</kbd> menu.</li>
+        <li data-game="memo">Setup: <kbd>↑</kbd>/<kbd>↓</kbd> change, <kbd>Enter</kbd> confirm, <kbd>Space</kbd> deals. Then the arrows move a blinking cursor over the cards, <kbd>Space</kbd> turns the card over, <kbd>P</kbd> pause.</li>
+        <li data-game="home"><kbd>↑</kbd>/<kbd>↓</kbd> choose, <kbd>Enter</kbd> play, or a number key to play that game (<kbd>0</kbd> for game 10). <kbd>I</kbd> plays the intro again.</li>
+        <li>Needs a browser with WebMIDI to reach the LinnStrument: Chrome or Edge (or another Chromium-based browser, such as Opera). Safari has no WebMIDI; Firefox has it, but this page is not tested there. The simulator works in any browser.</li>
+        <li>Running your own copy (e.g. cloned from GitHub): serve it from <code>http://localhost</code> (WebMIDI needs a secure page, and localhost counts as one). In the folder that holds this page, run <code>python3 -m http.server 8642 --bind 127.0.0.1</code> (so nothing is shared outside your computer), then open <code>http://localhost:8642</code>.</li>
+        <li>Firmware 2.4.0 or later reports the model. On 2.3.x, choose it by hand: the page remembers it, and switches to the 200 by itself on a touch beyond column 16.</li>
+      </ul>
+      <p style="margin:8px 0 0"><kbd>M</kbd> turns sound on or off. Browsers play sound only after you click or press a key on this page once; touches on the LinnStrument don't count.</p>
+      <label style="display:block;margin-top:8px;color:var(--dim)"><input type="checkbox" id="logChk"> Show MIDI input log (for tuning)</label>
+      <pre id="log" hidden></pre>
+    </div>
+  </div>
+  </div>
+</main>
+
+<script src="core/linnstrument.js?v=54"></script>
+<script src="core/audioin.js?v=1"></script>
+<script src="games/pong.js?v=43"></script>
+<script src="games/stack.js?v=33"></script>
+<script src="games/bricks.js?v=29"></script>
+<script src="games/pinball.js?v=35"></script>
+<script src="games/rocket.js?v=32"></script>
+<script src="games/gems.js?v=31"></script>
+<script src="games/echo.js?v=37"></script>
+<script src="games/dream.js?v=45"></script>
+<script src="games/snake.js?v=3"></script>
+<script src="games/pool.js?v=11"></script>
+<script src="games/golf.js?v=4"></script>
+<script src="games/memo.js?v=1"></script>
+<script src="games/blast.js?v=9"></script>
+<script src="games/code.js?v=4"></script>
+<script src="games/bands.js?v=3"></script>
+<script src="games/gomoku.js?v=3"></script>
+<script src="games/home.js?v=29"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+// The app's version (MAJOR.MINOR.PATCH: a new game or feature raises MINOR, a fix PATCH); see CHANGELOG.md
+const VERSION = '1.0.0';
+document.querySelectorAll('.ver').forEach(el => { el.textContent = 'v' + VERSION; });
+// Each game owns a fixed slot: 0-7 down column 1 of the title menu (red ... magenta), 8-15 down column 2
+// (the rainbow again). Free slots stay dark.
+const SLOTS = { pong: 0, stack: 1, bricks: 2, pinball: 3, rocket: 4, gems: 5, echo: 6, dream: 7, snake: 8, pool: 9, golf: 10, memo: 11, blast: 12, code: 13, gomoku: 14, bands: 15 };
+const playable = [Pong, Stack, Bricks, Pinball, Rocket, Gems, Echo, Dream, Snake, Pool, Golf, Memo, Blast, Code, Gomoku, Bands].sort((a, b) => SLOTS[a.id] - SLOTS[b.id]);
+playable.forEach(g => { g.slot = SLOTS[g.id]; g.color = LS.RAINBOW[g.slot % LS.RAINBOW.length]; });
+const home = new Home(playable);
+const css = color => LS.LED_CSS[color];
+$('badge').innerHTML = LS.RAINBOW.map(c => `<i style="background:${css(c)}"></i>`).join('');
+// Case color: beige plastic or dark gray, remembered.
+function setTheme(t) {
+  document.body.className = t;
+  document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === t));
+  try { localStorage.setItem('lsgames.theme', t); } catch (e) {}
+}
+document.querySelectorAll('[data-theme]').forEach(b => { b.onclick = () => setTheme(b.dataset.theme); });
+setTheme((() => { try { return localStorage.getItem('lsgames.theme'); } catch (e) { return null; } })() === 'dark' ? 'dark' : 'beige');
+$('boot').innerHTML = `${2 * LS.RAINBOW.length} game slots &nbsp;${playable.length} loaded`;
+$('tabs').innerHTML =
+  playable.map(g => `<button class="cart${g.title.length > 7 ? ' long' : ''}" data-id="${g.id}" title="${g.title}" style="--tab:${css(g.color)}"><span class="shell">` +
+    `<span class="grip"></span><span class="label"><small>${String(g.slot + 1).padStart(2, '0')}</small>${g.title}</span>` +
+    `<span class="pins"></span></span></button>`).join('');
+$('gameList').innerHTML = playable.map(g => `<li><span class="sw" style="background:${css(g.color)}"></span><b>${g.slot + 1}. ${g.title}</b>: ${
+  { pong: 'two players, one at each end of the LinnStrument.', stack: 'one player at the left end, stacking falling blocks.',
+    bricks: 'one player at the left end, knocking down a wall of bricks.',
+    pinball: 'one player at the left end, flippers on the red pads of column 1.',
+    rocket: 'one player in front, shooting down aliens.',
+    gems: 'one player in front, swapping gems into lines of three.',
+    echo: 'one player in front, playing back melodies.',
+    dream: 'not a game: an ever-changing meditation visualiser, optionally following music.',
+    snake: 'one player in front, steering a growing snake.',
+    pool: 'one or two players in front, potting balls on a small pool table.',
+    golf: '1 to 6 players in front, 8 to 16 holes of golf.',
+    memo: '1 to 6 players in front, finding pairs of colors.',
+    blast: 'one player in front, shooting colors into groups of three.',
+    code: 'one player in front, cracking a hidden code of four colors.',
+    gomoku: 'two players in front, four in a row in their own colors.',
+    bands: 'not a game: a spectrum visualiser for the sound of another browser tab or a microphone.' }[g.id] || ''}</li>`).join('');
+
+const ui = {
+  surfaceEl: $('surface'), zonesEl: $('zones'),
+  setPorts(names) {
+    const sel = $('portSel'), chosen = sel.value;
+    sel.innerHTML = '<option value="">Auto (LinnStrument)</option>' + names.map(n => `<option>${n.replace(/</g, '&lt;')}</option>`).join('');
+    sel.value = names.includes(chosen) ? chosen : '';
+    return sel.value;
+  },
+  logEnabled: () => $('logChk').checked,
+  showLog(text) { const el = $('log'); el.textContent = text; el.scrollTop = el.scrollHeight; },
+  onGameChanged(g) {
+    document.querySelectorAll('#tabs button, #btnMenu').forEach(b => b.classList.toggle('active', b.dataset.id === g.id));
+    document.querySelectorAll('[data-game]').forEach(el => el.classList.toggle('show', el.dataset.game.split(' ').includes(g.id)));
+    // the sound input (tab or microphone) stays on between Bands and Dream (and the menu), and stops in any other game
+    if (g !== home && g !== Bands && g !== Dream) AudioIn.stop();
+    $('rotateLbl').hidden = !g.rotatedView;
+    $('rotateChk').checked = host.rotatePref[g.id] !== false;
+    document.title = (g.id === 'home' ? '' : g.title + ' · ') + 'LINN64';
+    if (g !== home) home.remember(g.id);
+    placeSlit();
+    // Screen borders, headings, the LED frame and the main button take the game's color (C64-style border).
+    // The menu keeps the classic light-blue border.
+    const root = document.documentElement.style;
+    root.setProperty('--game', g.color ? css(g.color) : '#7c70da');
+    root.setProperty('--game-ink', '#000');
+  },
+  onModelChanged(m) { $('modelSel').value = String(m); },
+  // The first time the LinnStrument connects, replay the intro there (the Connect click also unlocks sound).
+  onDeviceReady() { if (!introOnDevice && host.game === home) { introOnDevice = true; home.playIntro(); } },
+};
+let introOnDevice = false;
+// The cartridge slot: under the whole strip when it is one row, under the active cartridge's row when it wraps
+function placeSlit() {
+  const nav = $('tabs'), carts = [...nav.querySelectorAll('button.cart')];
+  if (!carts.length) return;
+  const wrapped = carts[carts.length - 1].offsetTop > carts[0].offsetTop + 4;
+  nav.classList.toggle('wrapped', wrapped);
+  if (!wrapped) return;
+  const act = nav.querySelector('button.cart.active') || carts[0];
+  // the slot sits just below the row, where the active cartridge's pins (pushed 8 px down) go into it
+  nav.style.setProperty('--slit-y', (act.offsetTop + act.offsetHeight + 6) + 'px');
+}
+new ResizeObserver(placeSlit).observe($('tabs'));
+const host = new LS.Host([home, ...playable], ui);
+
+// About screen: opens over the page; a click or any key closes it (keys don't reach the game meanwhile)
+function showAbout(on) { $('about').classList.toggle('show', on); }
+$('btnAbout').onclick = e => { showAbout(true); e.currentTarget.blur(); };
+$('about').onclick = e => { if (!e.target.closest('a')) showAbout(false); };   // links open in a new tab and leave it open
+window.addEventListener('keydown', e => {
+  if (!$('about').classList.contains('show')) return;
+  e.stopPropagation(); e.preventDefault();
+  if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) showAbout(false);
+}, true);
+$('btnMenu').onclick = e => { host.selectGame('home'); e.currentTarget.blur(); };
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { host.selectGame(b.dataset.id); b.blur(); } };
+window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && id !== host.game.id) host.selectGame(id); });
+$('btnConnect').onclick = () => {
+  if (!host.dev.access) host.connect();
+  else if (host.midi.out && !host.dev.modeOn) { host.enterMode(); if (host.game.state === 'exited') host.game.start(); }
+  else host.refreshPorts();
+};
+$('btnRelease').onclick = () => { host.releaseDevice(); host.game.deviceLeft(); };
+$('btnAgain').onclick = () => host.playAgain();
+$('portSel').onchange = () => host.refreshPorts();
+$('modelSel').onchange = e => host.setModel(+e.target.value);
+$('rotateChk').onchange = e => { host.rotatePref[host.game.id] = e.target.checked; host.buildMirror(); };
+// Game settings (top right of the status screen); the LinnStrument's setup screen sets the same values.
+$('targetSel').onchange = e => { Pong.setTarget(+e.target.value); e.target.blur(); };
+$('golfPlayers').onchange = e => { Golf.configure({ players: +e.target.value }); e.target.blur(); };
+$('memoPlayers').onchange = e => { Memo.configure({ players: +e.target.value }); e.target.blur(); };
+// Sound input for Bands and Dream: another tab, or a microphone from the list (names appear once one is allowed)
+$('audioTab').onclick = e => { AudioIn.chooseTab(); e.currentTarget.blur(); };
+$('audioStop').onclick = e => { AudioIn.stop(); e.currentTarget.blur(); };
+$('audioMic').onchange = e => { if (e.target.value) AudioIn.chooseMic(e.target.value); else AudioIn.stop(); e.target.blur(); };
+$('audioMic').onfocus = () => AudioIn.refreshMics();
+function updateAudioUI() {
+  const sel = $('audioMic'), cur = AudioIn.kind === 'mic' ? AudioIn.deviceId : '';
+  const opts = '<option value="">Microphone…</option>' + AudioIn.mics.map(m => `<option value="${m.id.replace(/"/g, '&quot;')}">${m.name.replace(/</g, '&lt;')}</option>`).join('');
+  if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
+  sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
+  $('audioTab').classList.toggle('on', AudioIn.kind === 'tab');
+  $('audioStop').disabled = !AudioIn.listening;
+}
+AudioIn.on(updateAudioUI);
+updateAudioUI();
+$('dreamReact').onchange = e => { Dream.configure({ react: e.target.value }); e.target.blur(); };
+$('bandsGain').onchange = e => { Bands.configure({ gain: +e.target.value }); e.target.blur(); };
+$('gomokuK').onchange = e => { Gomoku.configure({ k: +e.target.value }); e.target.blur(); };
+$('gomokuHints').onchange = e => { Gomoku.configure({ hints: e.target.value === 'on' }); e.target.blur(); };
+$('golfHoles').onchange = e => { Golf.configure({ holes: +e.target.value }); e.target.blur(); };
+$('soundChk').onchange = e => LS.sound.setMuted(!e.target.checked);
+$('logChk').onchange = e => { $('log').hidden = !e.target.checked; };
+
+const fmtFw = v => `${Math.floor(v / 100)}.${Math.floor(v / 10) % 10}.${v % 10}`;
+function updateUI() {
+  const dev = host.dev, out = host.midi.out;
+  const set = (id, text, cls = '') => { const el = $(id); el.textContent = text; el.className = cls; };
+  set('stMidi', dev.midiMsg, dev.access ? 'ok' : dev.midiMsg === 'Not connected' ? '' : 'bad');
+  const noReply = out && dev.alive === false;
+  set('stDev', out ? out.name + (noReply ? ' (no reply: check the port)' : dev.alive ? ' (responding)' : '')
+               : dev.access ? 'No LinnStrument found' : 'Simulator only',
+      out ? (noReply ? 'bad' : 'ok') : dev.access ? 'warn' : '');
+  const src = { device: ' (detected)', manual: ' (chosen here: this firmware cannot report it)', probing: ' (checking…)' }[dev.modelSource] || ' (simulator)';
+  set('stModel', `LinnStrument ${host.geom.model}` + src, dev.modelSource === 'device' ? 'ok' : '');
+  set('stFw', !out ? '-' : dev.fw != null ? `${fmtFw(dev.fw)}${dev.build != null ? ` (build ${dev.build})` : ''}`
+              : dev.modelSource === 'probing' ? 'Checking…' : dev.alive ? 'Older than 2.4.0 (supported)' : 'Unknown',
+      out && dev.fw == null && dev.alive === false ? 'warn' : '');
+  set('stMode', out ? (dev.modeOn ? 'On' : 'Off') : '-', out ? (dev.modeOn ? 'ok' : 'warn') : '');
+  set('stGame', host.game.describe());
+  for (const [id, v] of [['targetSel', Pong.target], ['golfPlayers', Golf.nPlayers], ['golfHoles', Golf.nHoles], ['memoPlayers', Memo.nPlayers], ['bandsGain', Bands.gain], ['dreamReact', Dream.react], ['gomokuHints', Gomoku.hints ? 'on' : 'off'], ['gomokuK', Gomoku.k]])
+    if (document.activeElement !== $(id) && $(id).value !== String(v)) $(id).value = String(v);
+  // Big score for games that keep one (six digits, arcade style; Pong shows both players in their colors)
+  const sb = host.game.scoreBoard && host.game.scoreBoard();
+  $('bigScore').hidden = !sb;
+  if (sb) {
+    const esc = t => String(t).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+    const html = sb.parts ? sb.parts.map(p => `<span${p.color ? ` style="color:${p.color}"` : ''}>${esc(p.text)}</span>`).join('')
+                          : esc(String(sb.value).padStart(6, '0'));
+    if ($('bsValue').innerHTML !== html) $('bsValue').innerHTML = html;
+    $('bsSub').textContent = (sb.best != null ? `Best ${sb.best}` : '') + (sb.best != null && sb.sub ? ' · ' : '') + (sb.sub || '');
+  }
+  const snd = LS.sound.status;
+  set('stSound', { on: 'On', muted: 'Muted', locked: 'Click the page once to turn it on' }[snd], snd === 'on' ? 'ok' : snd === 'locked' ? 'warn' : '');
+  $('soundChk').checked = !LS.sound.muted;
+  $('modelSel').disabled = dev.modelSource === 'device';
+  $('btnRelease').disabled = !(out && dev.modeOn);
+  $('btnConnect').textContent = !dev.access ? 'Connect LinnStrument' : out && !dev.modeOn ? 'Re-enter game mode' : 'Rescan ports';
+  $('overlay').classList.toggle('show', host.game.state === 'exited');
+}
+
+// Start-up: model and game from last time (or the address, e.g. #stack).
+const saved = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+host.geom = LS.geometry(+saved('lsgames.model') === 128 ? 128 : 200);
+host.surface.resize(host.geom);
+ui.onModelChanged(host.geom.model);
+// Always open on the game menu, with the last game played chosen, and play the intro.
+const lastGame = saved('lsgames.game');
+host.selectGame('home');
+if (lastGame) home.remember(lastGame);
+home.playIntro();
+host.bindSimulator();
+host.run();
+setInterval(updateUI, 200);
+updateUI();
+if (navigator.permissions) navigator.permissions.query({ name: 'midi' }).then(s => { if (s.state === 'granted') host.connect(); }).catch(() => {});
+</script>
+</body>
+</html>
