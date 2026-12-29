@@ -54,6 +54,19 @@ The green **SPLIT** button pauses most games; menus on the instrument are 2×2 s
 Browsers allow WebMIDI only on secure pages: online the app must be served over `https://`.
 Sound effects start after your first click or key press on the page (a browser rule).
 
+## If it does not connect
+
+The status screen on the page says what is wrong and lists what to do. The usual causes:
+
+- **The browser never asks for permission:** MIDI is blocked for the site. Click the icon to the left of the page
+  address, open *Site settings*, set *MIDI devices* to *Allow* and reload the page.
+- **No LinnStrument found:** update and restart the browser, and plug the LinnStrument straight into the computer.
+  On a Mac, check that it shows in *Audio MIDI Setup*.
+- **The LinnStrument does not answer:** set *MIDI I/O* to *USB* in its Global Settings.
+
+**Copy MIDI report** copies the details (system, browser, permission, MIDI devices), to send to someone who can
+help. The page itself sends nothing.
+
 ## Running your own copy
 
 Serve the folder from `http://localhost` (WebMIDI needs a secure page, and localhost counts as one), for example:
@@ -73,6 +86,7 @@ LICENSE                 the MIT License
 index.html              the page: case, cartridges, status screen, simulator, help for every game
 core/linnstrument.js    shared core: MIDI link and device handling (firmware 2.3.x and 2.4.x), the LED surface,
                         pixel font, menus, start button, setup screens, sound effects, the simulator and the host
+core/midihelp.js        help when the LinnStrument does not connect, and the MIDI report
 core/audioin.js         the sound input shared by Bands and Dream: another browser tab or a microphone
 games/*.js              one file per game (home.js is the title menu)
 ```

@@ -3,6 +3,16 @@
 Versions follow MAJOR.MINOR.PATCH: a new game or a noticeable new feature raises MINOR, a fix or small tweak
 raises PATCH, a big change that breaks how people use the app raises MAJOR.
 
+## 1.1.0 (2026-12-29)
+
+- When the LinnStrument does not connect, the status screen says why and lists what to do: MIDI blocked for the
+  site, permission not given yet, no LinnStrument found (with the MIDI devices the browser does see), no answer
+  from the LinnStrument, and so on. Before, most failures just said "Access denied".
+- "Copy MIDI report" copies the details of the connection (system, browser, permission, MIDI devices, what
+  happened) to send to someone who can help. The page itself sends nothing.
+- The page connects by itself once MIDI is allowed in the browser's settings, if the browser reports the change.
+- A MIDI port without a name no longer stops the connection.
+
 ## 1.0.0 (2026-12-22)
 
 First public release.

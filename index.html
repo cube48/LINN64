@@ -110,6 +110,17 @@
   .stat b { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); font-weight:400; }
   .ok { color:#8cf59e !important; } .warn { color:#ffe680 !important; } .bad { color:#ff8b8b !important; }
 
+  /* help with the MIDI connection, and the report to copy */
+  #midiBox { margin-top:10px; padding-top:10px; border-top:1px solid var(--dim); }
+  #midiBox h2 { font:inherit; margin:0 0 6px; color:#ffe680; text-transform:uppercase; }
+  #midiBox ol { margin:0 0 10px; padding-left:3ch; }
+  #midiBox li { margin:3px 0; }
+  #midiBox a { color:var(--ink-hi); }
+  #midiBox code { overflow-wrap:anywhere; user-select:all; }
+  #midiBox p { margin:0 0 8px; }
+  #midiReport { display:block; width:100%; height:240px; margin:0 0 8px; padding:8px 10px; background:#000; color:var(--ink); border:1px solid var(--dim); font:12px/1.4 var(--mono); resize:vertical; }
+  .screen button.small { background:var(--game); color:var(--game-ink); border:0; font:inherit; font-size:12px; padding:4px 10px; cursor:pointer; text-transform:uppercase; }
+
   /* LED surface */
   #wrap { position:relative; margin-top:16px; }
   #surface { display:grid; gap:3px; background:#000; padding:10px; user-select:none; touch-action:none; margin:0 auto;
@@ -226,6 +237,15 @@
   </div>
   <!-- big score: bottom right, level with the Game line -->
   <div id="bigScore" hidden><div class="label">Score</div><div class="value" id="bsValue">0</div><div class="sub" id="bsSub"></div></div>
+  </div>
+  <div id="midiBox" hidden>
+    <div id="midiAdvice" role="status"></div>
+    <div id="midiReportBox" hidden>
+      <p id="midiReportMsg"></p>
+      <textarea id="midiReport" readonly aria-label="MIDI report"></textarea>
+    </div>
+    <button id="btnReport" class="small">Copy MIDI report</button>
+    <button id="btnReportClose" class="small" hidden>Close report</button>
   </div>
   </div>
 
@@ -496,18 +516,21 @@
         <li data-game="memo">Setup: <kbd>↑</kbd>/<kbd>↓</kbd> change, <kbd>Enter</kbd> confirm, <kbd>Space</kbd> deals. Then the arrows move a blinking cursor over the cards, <kbd>Space</kbd> turns the card over, <kbd>P</kbd> pause.</li>
         <li data-game="home"><kbd>↑</kbd>/<kbd>↓</kbd> choose, <kbd>Enter</kbd> play, or a number key to play that game (<kbd>0</kbd> for game 10). <kbd>I</kbd> plays the intro again.</li>
         <li>Needs a browser with WebMIDI to reach the LinnStrument: Chrome or Edge (or another Chromium-based browser, such as Opera). Safari has no WebMIDI; Firefox has it, but this page is not tested there. The simulator works in any browser.</li>
+        <li>If the LinnStrument does not connect, the status screen says why and what to do. <b>Copy MIDI report</b> below copies the details, to send to someone who can help.</li>
         <li>Running your own copy (e.g. cloned from GitHub): serve it from <code>http://localhost</code> (WebMIDI needs a secure page, and localhost counts as one). In the folder that holds this page, run <code>python3 -m http.server 8642 --bind 127.0.0.1</code> (so nothing is shared outside your computer), then open <code>http://localhost:8642</code>.</li>
         <li>Firmware 2.4.0 or later reports the model. On 2.3.x, choose it by hand: the page remembers it, and switches to the 200 by itself on a touch beyond column 16.</li>
       </ul>
       <p style="margin:8px 0 0"><kbd>M</kbd> turns sound on or off. Browsers play sound only after you click or press a key on this page once; touches on the LinnStrument don't count.</p>
       <label style="display:block;margin-top:8px;color:var(--dim)"><input type="checkbox" id="logChk"> Show MIDI input log (for tuning)</label>
       <pre id="log" hidden></pre>
+      <p style="margin:8px 0 0">Trouble connecting? <button id="btnReport2" class="small">Copy MIDI report</button></p>
     </div>
   </div>
   </div>
 </main>
 
-<script src="core/linnstrument.js?v=54"></script>
+<script src="core/linnstrument.js?v=55"></script>
+<script src="core/midihelp.js?v=1"></script>
 <script src="core/audioin.js?v=1"></script>
 <script src="games/pong.js?v=43"></script>
 <script src="games/stack.js?v=33"></script>
@@ -530,7 +553,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 // The app's version (MAJOR.MINOR.PATCH: a new game or feature raises MINOR, a fix PATCH); see CHANGELOG.md
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 document.querySelectorAll('.ver').forEach(el => { el.textContent = 'v' + VERSION; });
 // Each game owns a fixed slot: 0-7 down column 1 of the title menu (red ... magenta), 8-15 down column 2
 // (the rainbow again). Free slots stay dark.
@@ -574,7 +597,7 @@ const ui = {
   surfaceEl: $('surface'), zonesEl: $('zones'),
   setPorts(names) {
     const sel = $('portSel'), chosen = sel.value;
-    sel.innerHTML = '<option value="">Auto (LinnStrument)</option>' + names.map(n => `<option>${n.replace(/</g, '&lt;')}</option>`).join('');
+    sel.innerHTML = '<option value="">Auto (LinnStrument)</option>' + names.map(n => `<option>${n.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</option>`).join('');
     sel.value = names.includes(chosen) ? chosen : '';
     return sel.value;
   },
@@ -664,11 +687,38 @@ $('golfHoles').onchange = e => { Golf.configure({ holes: +e.target.value }); e.t
 $('soundChk').onchange = e => LS.sound.setMuted(!e.target.checked);
 $('logChk').onchange = e => { $('log').hidden = !e.target.checked; };
 
+// Help with the connection, under the status lines: shown while something is wrong, or while the report is open
+let shownAdvice = null;
+function updateMidiHelp() {
+  const tip = MidiHelp.advice(host), key = tip ? tip.key : '';
+  if (key !== shownAdvice) {
+    shownAdvice = key;
+    $('midiAdvice').innerHTML = tip ? `<h2>${tip.title}</h2>${tip.note ? `<p>${tip.note}</p>` : ''}<ol>${tip.steps.map(t => `<li>${t}</li>`).join('')}</ol>` : '';
+  }
+  $('midiBox').hidden = !tip && $('midiReportBox').hidden;
+}
+async function showReport(e) {
+  e.currentTarget.blur();
+  const el = $('midiReport');
+  el.value = await MidiHelp.report(host, VERSION);
+  $('midiReportBox').hidden = $('btnReportClose').hidden = false;
+  updateMidiHelp();
+  let copied = true;
+  try { await navigator.clipboard.writeText(el.value); }
+  catch (err) { el.focus(); el.select(); copied = document.execCommand('copy'); }
+  $('midiReportMsg').textContent = (copied ? 'Copied: paste it into a message to whoever helps you.' : 'Select the text below and copy it into a message to whoever helps you.')
+    + ' It lists your system, browser and MIDI devices. The page itself sends nothing.';
+  $('midiBox').scrollIntoView({ block: 'nearest' });
+}
+$('btnReport').onclick = $('btnReport2').onclick = showReport;
+$('btnReportClose').onclick = e => { e.currentTarget.blur(); $('midiReportBox').hidden = $('btnReportClose').hidden = true; updateMidiHelp(); };
+
 const fmtFw = v => `${Math.floor(v / 100)}.${Math.floor(v / 10) % 10}.${v % 10}`;
 function updateUI() {
   const dev = host.dev, out = host.midi.out;
   const set = (id, text, cls = '') => { const el = $(id); el.textContent = text; el.className = cls; };
-  set('stMidi', dev.midiMsg, dev.access ? 'ok' : dev.midiMsg === 'Not connected' ? '' : 'bad');
+  set('stMidi', ...MidiHelp.status(dev));
+  updateMidiHelp();
   const noReply = out && dev.alive === false;
   set('stDev', out ? out.name + (noReply ? ' (no reply: check the port)' : dev.alive ? ' (responding)' : '')
                : dev.access ? 'No LinnStrument found' : 'Simulator only',
@@ -697,7 +747,8 @@ function updateUI() {
   $('soundChk').checked = !LS.sound.muted;
   $('modelSel').disabled = dev.modelSource === 'device';
   $('btnRelease').disabled = !(out && dev.modeOn);
-  $('btnConnect').textContent = !dev.access ? 'Connect LinnStrument' : out && !dev.modeOn ? 'Re-enter game mode' : 'Rescan ports';
+  $('btnConnect').textContent = ['waiting', 'starting'].includes(dev.midiState) ? 'Connecting…' : ['blocked', 'dismissed', 'failed'].includes(dev.midiState) ? 'Try again'
+                              : !dev.access ? 'Connect LinnStrument' : out && !dev.modeOn ? 'Re-enter game mode' : 'Rescan ports';
   $('overlay').classList.toggle('show', host.game.state === 'exited');
 }
 

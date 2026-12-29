@@ -455,7 +455,8 @@ const LS = (() => {
     constructor(games, ui) {
       this.games = games; this.ui = ui;
       this.midi = new MidiLink();
-      this.dev = { access: null, modeOn: false, fw: null, build: null, alive: null, modelSource: 'sim', pending: {}, midiMsg: 'Not connected' };
+      this.dev = { access: null, modeOn: false, fw: null, build: null, alive: null, modelSource: 'sim', pending: {},
+                   midiState: 'idle', since: 0, perm: null, error: null, received: 0, events: [] };
       this.geom = geometry(200);
       this.surface = new Surface(this.geom);
       this.rotatePref = {};          // per game: user's "rotate view" choice
@@ -539,24 +540,76 @@ const LS = (() => {
       if (this.midi.out && this.dev.modeOn) this.midi.nrpn(NRPN_MODE, 0);
       this.dev.modeOn = false;
     }
+    // Where the WebMIDI connection stands (core/midihelp.js has the words and the advice for each):
+    //   idle, unsupported, insecure   not asked yet, or this browser or address has no WebMIDI
+    //   waiting, starting             the browser is asking for permission; allowed, its MIDI system is starting
+    //   blocked, dismissed, embedded  refused: by a setting, by closing the question, or inside another page
+    //   failed, ready                 the computer's MIDI system did not start; or it all works
+    setMidiState(state, note = '') {
+      const dev = this.dev;
+      if (dev.midiState !== state) { dev.midiState = state; dev.since = performance.now(); }
+      this.midiEvent(state + (note ? ': ' + note : ''));
+    }
+    midiEvent(text) {
+      this.dev.events.push(`${(performance.now() / 1000).toFixed(1)} s  ${text}`);
+      if (this.dev.events.length > 30) this.dev.events.shift();
+    }
+    // The browser's permission for MIDI on this page: granted, prompt (it will ask), denied, or null (not known)
+    async midiPermission() {
+      const dev = this.dev;
+      if (!dev.perm && navigator.permissions) {
+        try {
+          dev.perm = await navigator.permissions.query({ name: 'midi' });
+          dev.perm.onchange = () => {
+            this.midiEvent('permission is now ' + dev.perm.state);
+            if (dev.perm.state === 'denied' && dev.midiState === 'dismissed') this.setMidiState('blocked');
+            if (dev.perm.state !== 'granted' || dev.access) return;
+            if (dev.midiState === 'waiting') this.setMidiState('starting');
+            else if (dev.midiState === 'blocked' || dev.midiState === 'dismissed') this.connect();   // allowed after all
+          };
+        } catch (e) {}
+      }
+      return dev.perm ? dev.perm.state : null;
+    }
     async connect() {
       const dev = this.dev;
-      if (!navigator.requestMIDIAccess) { dev.midiMsg = 'Not supported in this browser'; return; }
-      try { dev.access = await navigator.requestMIDIAccess({ sysex: false }); }
-      catch (e) { dev.midiMsg = 'Access denied'; return; }
-      dev.midiMsg = 'Ready';
-      dev.access.onstatechange = () => this.refreshPorts();
+      if (dev.access || dev.midiState === 'waiting' || dev.midiState === 'starting') return;
+      if (!navigator.requestMIDIAccess) { this.setMidiState(window.isSecureContext ? 'unsupported' : 'insecure'); return; }
+      dev.error = null;
+      this.setMidiState('waiting');
+      if (await this.midiPermission() === 'granted') this.setMidiState('starting');
+      let access;
+      try { access = await navigator.requestMIDIAccess({ sysex: false }); }
+      catch (e) {
+        dev.error = `${e.name}: ${e.message}`;
+        // ask afresh: right after a refusal the status object held here may still have the old value
+        const perm = await navigator.permissions.query({ name: 'midi' }).then(s => s.state).catch(() => null), inFrame = window.top !== window;
+        const refused = e.name === 'NotAllowedError' || e.name === 'SecurityError';
+        this.setMidiState(!refused ? 'failed' : e.name === 'SecurityError' && inFrame ? 'embedded'
+                          : perm === 'prompt' ? 'dismissed' : 'blocked', dev.error);
+        return;
+      }
+      dev.access = access;
+      this.setMidiState('ready');
+      dev.access.onstatechange = e => {
+        if (e.port) this.midiEvent(`${e.port.type} "${e.port.name}" ${e.port.state}, ${e.port.connection}`);
+        this.refreshPorts();
+      };
       this.refreshPorts();
     }
+    // The connected ports; a port without a name (it may be missing) gets a stand-in, so it can be listed and chosen
+    ports(kind) {
+      const a = this.dev.access;
+      return a ? [...a[kind].values()].filter(p => p.state === 'connected').map((port, i) => ({ port, name: port.name || `Unnamed port ${i + 1}` })) : [];
+    }
     refreshPorts() {
-      const a = this.dev.access; if (!a) return;
-      const outs = [...a.outputs.values()].filter(p => p.state === 'connected');
-      const ins = [...a.inputs.values()].filter(p => p.state === 'connected');
+      if (!this.dev.access) return;
+      const outs = this.ports('outputs'), ins = this.ports('inputs');
       const chosen = this.ui.setPorts(outs.map(o => o.name));
       const out = chosen ? outs.find(o => o.name === chosen) : outs.find(o => /linnstrument/i.test(o.name));
       const inp = out && (ins.find(i => i.name === out.name) || ins.find(i => /linnstrument/i.test(i.name)) ||
                           ins.find(i => i.name.split(' ')[0] === out.name.split(' ')[0]));
-      if (out && inp) { if (this.midi.out !== out || this.midi.in !== inp) this.attach(inp, out); }
+      if (out && inp) { if (this.midi.out !== out.port || this.midi.in !== inp.port) this.attach(inp.port, out.port); }
       else if (this.midi.out) this.detach();
     }
     async attach(inp, out) {
@@ -570,6 +623,7 @@ const LS = (() => {
       // Model and firmware queries (272-274) exist from firmware 2.4.0 on; 2.3.x stays silent.
       const state = await this.query(NRPN_MODE);
       dev.alive = state != null;
+      this.midiEvent(dev.alive ? 'the LinnStrument answers' : 'no answer from the port');
       if (state === 0) this.enterMode();
       const model = await this.query(NRPN_MODEL);
       dev.fw = await this.query(NRPN_FW);
@@ -585,7 +639,7 @@ const LS = (() => {
       midi.in = midi.out = null; dev.modeOn = false; dev.fw = dev.build = null; dev.modelSource = 'sim'; dev.alive = null;
       this.game.deviceLeft();
     }
-    onMidiIn(data) { this.logMidi(data); this.midi.handle(data); }
+    onMidiIn(data) { this.dev.received++; this.logMidi(data); this.midi.handle(data); }
     onNote(on, ch, note, vel) {
       // Column 0 = control switches (note 0). The bottom one (Global Settings) never reports.
       if (ch >= ROWS || (note === 0 && ch === 0)) return;
@@ -770,7 +824,7 @@ const LS = (() => {
         rep.timer = setTimeout(fire, KEY_REPEAT_MS);
       };
       document.addEventListener('keydown', e => {
-        if (['SELECT', 'INPUT'].includes(e.target.tagName)) return;
+        if (['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
         if (rep && e.key === 'Shift') rep.e = { ...rep.e, shiftKey: true };
         if (FAST_REPEAT_KEYS.has(e.code)) {
           if (e.repeat) { e.preventDefault(); return; }            // ours instead
@@ -785,7 +839,7 @@ const LS = (() => {
       document.addEventListener('keyup', e => {
         if (rep && e.code === rep.e.code) stopRepeat();
         if (rep && e.key === 'Shift') rep.e = { ...rep.e, shiftKey: false };
-        if (['SELECT', 'INPUT'].includes(e.target.tagName)) return;
+        if (['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
         if (this.game.keyUp && this.game.keyUp(e)) e.preventDefault();
       });
       window.addEventListener('blur', stopRepeat);
