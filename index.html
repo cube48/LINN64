@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LINN64</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   /* LINN64. The page is the computer's case (beige plastic or dark gray, switchable); the text boxes are
      C64-style screens: blue inside, with a thick border in the current game's color (--game). */
@@ -141,6 +144,11 @@
   .cell.z-pad { background:#28282e; }
   .cell.z-system { background:#0c0c0d; }
   .cell.gs { background:#3a3315; }
+  /* column 0, the control switches: a third of a row high and two thirds of a column wide, centered; ::before keeps the whole pad clickable */
+  #surface .cell.c0 { position:relative; aspect-ratio:auto; height:33.33%; width:66.67%; align-self:center; justify-self:center; }
+  #surface .cell.c0::before { content:''; position:absolute; inset:-100% -25%; }
+  #surface.rotated .cell.c0 { height:66.67%; width:33.33%; }
+  #surface.rotated .cell.c0::before { inset:-25% -100%; }
   .cell.lit { box-shadow:0 0 8px currentColor; }
   #zones { display:grid; gap:3px; padding:4px 24px 0; container-type:inline-size; font-size:clamp(8px, calc(29cqi / var(--cols, 27)), 11px); color:var(--case-dim); text-align:center; margin:0 auto; text-transform:uppercase; letter-spacing:.04em; }
   #zones span { border-top:2px solid var(--game); padding-top:2px; line-height:1.25; min-width:0; display:flex; justify-content:center; align-items:flex-start; overflow-wrap:anywhere; } /* labels wrap between words; the font shrinks with the columns, and only a word wider than its zone breaks */
@@ -155,6 +163,7 @@
   .card li { margin:4px 0; }
   .card li::marker { color:var(--game); }
   .card p { margin:0 0 6px; }
+  .card a { color:var(--ink-hi); text-underline-offset:3px; }
   .card label { color:var(--dim); }
   .sw { display:inline-block; width:11px; height:11px; vertical-align:middle; margin-right:3px; }
   kbd, code { font:inherit; }
@@ -189,7 +198,7 @@
     <p>Have fun with this 80s-inspired app that turns your LinnStrument into a retro gaming console :-)</p>
     <p class="sign">Cheers,</p>
     <p>Jakub (a.k.a. cube48)</p>
-    <p class="lic">© 2026 cube48 · free and open source under the <a href="https://opensource.org/license/mit" target="_blank">MIT License</a></p>
+    <p class="lic">© 2026 cube48 · free and open source under the <a href="https://opensource.org/license/mit" target="_blank">MIT License</a><br><a href="https://github.com/cube48/LINN64" target="_blank" rel="noopener">Source code on GitHub</a></p>
     <p class="foot">Ready. <span class="cursor"></span></p>
     <p class="hint">Click or press any key to close</p>
   </div>
@@ -271,6 +280,7 @@
       </section>
       <section data-game="pong">
         <h2>Pong: how to play</h2>
+        <p class="about">Classic <a href="https://en.wikipedia.org/wiki/Pong" target="_blank" rel="noopener">Pong</a> game.</p>
         <ul>
           <li><b>Points to win:</b> the match opens with <b>TO 7</b> on the LinnStrument. The number blinks: swipe up or down on the LinnStrument to change it (5, 7, 9, 11 or 13; always odd, so a match can't end in a draw), then tap the number to confirm. The same setting is at the top right of the status screen above.</li>
           <li><b>Pick a color:</b> in your edge column, tap a color (it blinks), then tap it again to confirm. Tap your column again to change your mind.</li>
@@ -282,6 +292,7 @@
       </section>
       <section data-game="bricks">
         <h2>Bricks: how to play</h2>
+        <p class="about"><a href="https://en.wikipedia.org/wiki/Arkanoid" target="_blank" rel="noopener">Arkanoid</a> inspired game.</p>
         <p>Stand at the <b>left end</b>. Knock down the wall at the far end with the ball. A ball that breaks through bounces around behind the wall.</p>
         <ul>
           <li><b>Paddle:</b> tap or slide up and down in column 1, as in Pong. It is 3 pixels tall and your finger holds its middle. The top and bottom pixels send the ball off at an angle; a moving paddle adds a little spin.</li>
@@ -299,6 +310,7 @@
       </section>
       <section data-game="pinball">
         <h2>Pinball: how to play</h2>
+        <p class="about">Simple <a href="https://en.wikipedia.org/wiki/Pinball" target="_blank" rel="noopener">pinball</a> game.</p>
         <p>Stand at the <b>left end</b>: the far end is the top of the table, the ball rolls back toward you.</p>
         <ul>
           <li><b>Flippers:</b> the two <span class="sw" style="background:#ff2d2d"></span>red pads in column 1: <b>c1r8</b> (your left) works the left flipper, <b>c1r1</b> (your right) the right one. Each press beeps and the pad flashes white for a moment. The ball drains between the flippers.</li>
@@ -312,6 +324,7 @@
       </section>
       <section data-game="rocket">
         <h2>Rocket: how to play</h2>
+        <p class="about">Simple generic space rocket shooter, vaguely inspired by <a href="https://en.wikipedia.org/wiki/Space_Invaders" target="_blank" rel="noopener">Space Invaders</a>.</p>
         <p>Stand in <b>front</b> of the LinnStrument. Your rocket (2 white pixels) flies on the left; aliens come in from the right.</p>
         <ul>
           <li><b>Steer:</b> tap or slide in column 1 with your left hand: the rocket moves to your finger's row (a green pixel shows where).</li>
@@ -329,6 +342,7 @@
       </section>
       <section data-game="gems">
         <h2>Gems: how to play</h2>
+        <p class="about"><a href="https://en.wikipedia.org/wiki/Bejeweled_%28video_game%29" target="_blank" rel="noopener">Bejeweled</a> inspired game (similar to Candy Crush).</p>
         <p>Stand in <b>front</b> of the LinnStrument. The board is 15 columns wide in the middle of the LinnStrument (14 on a 128, from column 2), full of gems in six colors.</p>
         <ul>
           <li><b>Swap:</b> tap a gem (it blinks), then tap a neighbor above, below, left or right. Or touch a gem and slide onto its neighbor. Tap the blinking gem again to let it go.</li>
@@ -343,6 +357,7 @@
       </section>
       <section data-game="echo">
         <h2>Echo: how to play</h2>
+        <p class="about"><a href="https://en.wikipedia.org/wiki/Simon_%28game%29" target="_blank" rel="noopener">Simon</a> inspired game.</p>
         <p>Stand in <b>front</b> of the LinnStrument. Big colored keys sit in two banks: along the bottom (rows 1–3) and along the top (rows 6–8). Notes rise from left to right along the bottom bank, then on along the top bank.</p>
         <ul>
           <li><b>Free play:</b> before a game, all eight keys (a C major scale) are yours to play. The green 2×2 square in the middle starts the game.</li>
@@ -357,6 +372,7 @@
       </section>
       <section data-game="dream">
         <h2>Dream: how to play</h2>
+        <p class="about">Just a color light pattern generator with optional sound input.</p>
         <p>Not a game: a meditation visualiser. It draws ever-changing patterns across the whole LinnStrument, generated as it goes, so it rarely shows the same thing twice.</p>
         <ul>
           <li><b>Patterns:</b> spirals, rings, turning squares and diamonds, plasma, Julia-set fractals, interference, roses and tunnels, and lines: stripes that turn and grow thicker and thinner, blinds that open and close, woven lines and zigzags, all turning around a slowly wandering center. Each comes with random settings, and is sometimes folded into a kaleidoscope or swirled.</li>
@@ -371,6 +387,7 @@
       </section>
       <section data-game="snake">
         <h2>Snake: how to play</h2>
+        <p class="about"><a href="https://en.wikipedia.org/wiki/Snake_%28video_game_genre%29" target="_blank" rel="noopener">Snake</a> game.</p>
         <p>Stand in <b>front</b> of the LinnStrument. The field is columns 2 to the end, all eight rows. The snake (<span class="sw" style="background:#2fe05a"></span>green, <span class="sw" style="background:#ffe14d"></span>yellow head) never stops moving.</p>
         <ul>
           <li><b>Turn:</b> tap the field on one side of the snake to turn 90° toward that side. While it moves left or right, tap anywhere above its head to turn up, below to turn down; while it moves up or down, tap left or right of its head. Two quick taps queue two turns.</li>
@@ -383,6 +400,7 @@
       </section>
       <section data-game="pool">
         <h2>Pool: how to play</h2>
+        <p class="about">Rather a proof of concept, an adaptation of classic pool.</p>
         <p>Stand in <b>front</b> of the LinnStrument. The table fills the right part of the surface (from column 3; from column 4 on a 128); the felt stays dark. The six pockets are lit <span class="sw" style="background:#2fe05a"></span>green: the four corners and the middle of the top and bottom edges. Seven balls sit in a diamond at the far end; the white one is the cue ball.</p>
         <ul>
           <li><b>Setup:</b> the LinnStrument shows <b>P1</b> (as in Golf and Memo). The number blinks: swipe up or down to choose 1 or 2 players, tap it to confirm, then tap the blinking green 2×2 square to start. The choice is kept for next time.</li>
@@ -398,6 +416,7 @@
       </section>
       <section data-game="golf">
         <h2>Golf: how to play</h2>
+        <p class="about"><a href="https://en.wikipedia.org/wiki/Miniature_golf" target="_blank" rel="noopener">Mini-golf</a> game.</p>
         <p>One to six players, standing in <b>front</b> of the LinnStrument. 8 to 16 holes, each fitting on one screen: the course is column 3 to the end. The <span class="sw" style="background:#fff"></span>white ball starts at the tee on the left; the <span class="sw" style="background:#2fe05a"></span>green hole sits in open space on the right. <span class="sw" style="background:#3a6bff"></span>Blue walls stick out from the top and bottom edges (on some holes a few stand free); the ball bounces off them and off the course edges, losing a little speed.</p>
         <ul>
           <li><b>Setup:</b> the LinnStrument shows <b>P2 H8</b>: players and holes. The number of players blinks first: swipe up or down to change it (1 to 6), tap it to confirm. Then the number of holes blinks (8 to 16): set it the same way and tap it. Then tap the blinking green 2×2 square to tee off. Tap the players number again to go back to it. The same settings are at the top right of the status screen above. The holes get harder as you go: holes 10 to 16 have zigzags, fields of blocks and holes boxed in with one side open.</li>
@@ -413,6 +432,7 @@
       </section>
       <section data-game="blast">
         <h2>Blast: how to play</h2>
+        <p class="about">The author's own mashup of several stacking and blasting games.</p>
         <p>One player in <b>front</b> of the LinnStrument. A stack of colors hangs from the right end and keeps growing to the left, toward your shooter. Shoot colors into it and make groups of three.</p>
         <ul>
           <li><b>Aim:</b> column 1 has a <span class="sw" style="background:#fff"></span>white pad, the handle, and column 2 the color you shoot next, blinking to its right. Touch column 1 or slide up and down it, and both follow your finger into another row (lane).</li>
@@ -426,6 +446,7 @@
       </section>
       <section data-game="code">
         <h2>Code: how to play</h2>
+        <p class="about"><a href="https://en.wikipedia.org/wiki/Mastermind_%28board_game%29" target="_blank" rel="noopener">Master Mind</a> inspired game.</p>
         <p>The code-breaking game (Mastermind rules) for one player in <b>front</b> of the LinnStrument. Column 1 holds the colors; the board of guesses sits in the middle of the rest (columns 3–15 on a 128, 7–19 on a 200), with the hidden code in its last column, under four <span class="sw" style="background:#fff"></span>white pads. The colors come from six, and a color can be in the code more than once. Crack it in at most 12 guesses.</p>
         <ul>
           <li><b>Colors:</b> column 1, rows 1 to 6 from the bottom: <span class="sw" style="background:#ffe14d"></span>yellow, <span class="sw" style="background:#2fe05a"></span>green, <span class="sw" style="background:#2fe0e0"></span>cyan, <span class="sw" style="background:#3a6bff"></span>blue, <span class="sw" style="background:#e040ff"></span>magenta, <span class="sw" style="background:#ff8a1e"></span>orange. Tap one to choose it; the chosen color blinks. Tapping a peg of an earlier guess chooses its color too.</li>
@@ -439,6 +460,7 @@
       </section>
       <section data-game="gomoku">
         <h2>Gomoku: how to play</h2>
+        <p class="about"><a href="https://en.wikipedia.org/wiki/Gomoku" target="_blank" rel="noopener">Gomoku</a> inspired game.</p>
         <p>Four in a row (or five) for two players standing in <b>front</b> of the LinnStrument. The board is every pad between the players' columns: columns 2–15 on a 128 (14 × 8), 2–24 on a 200 (23 × 8).</p>
         <ul>
           <li><b>Pick a color</b> (as in Pong): player 1 chooses in column 1, player 2 in the last column. Each shows the rainbow, red at the top: tap a color (it blinks), then tap it again to confirm (your column fills with it). Tap your column again to change your mind. A color the other player has confirmed is not offered. Your colors are kept for the next game.</li>
@@ -454,6 +476,7 @@
       </section>
       <section data-game="bands">
         <h2>Bands: how to play</h2>
+        <p class="about"><a href="https://en.wikipedia.org/wiki/Real-time_analyzer" target="_blank" rel="noopener">Real-time frequency bands analyzer</a> for the LinnStrument, needs sound input.</p>
         <p>Not a game: a spectrum visualiser for music playing in <b>another browser tab</b> (a music or video site, for example) or picked up by a <b>microphone</b>. Each column from 1 to the end is one band of the sound, low on the left (40 Hz) to high on the right (16 kHz), evenly spaced in octaves: 16 bands on a 128, 25 on a 200. Each band's middle frequency is written under its column on the simulator (in Hz; 1.2k = 1200 Hz). Each band is a bar from the bottom up.</p>
         <ul>
           <li><b>Microphone:</b> above, at <b>Sound in</b>, choose a microphone or line input from the list (or press <kbd>I</kbd> for the default one). The browser asks first; the inputs' names show in the list once one is allowed. The sound is only measured, never played back, so there is no feedback. Raise the sensitivity for a quiet room.</li>
@@ -466,6 +489,7 @@
       </section>
       <section data-game="memo">
         <h2>Memo: how to play</h2>
+        <p class="about"><a href="https://en.wikipedia.org/wiki/Concentration_%28card_game%29" target="_blank" rel="noopener">Concentration</a> inspired game, sometimes called Memory.</p>
         <p>The memory card game for one to six players, standing in <b>front</b> of the LinnStrument. 32 cards lie face down as <span class="sw" style="background:#fff"></span>white pixels: 4 rows of 8 with an empty pad between neighbours. On a 128 they fill the whole surface; on a 200 they sit in the middle. There are only eight colors, so each color is on four cards (two pairs): any two cards of the same color make a pair.</p>
         <ul>
           <li><b>Setup:</b> the LinnStrument shows <b>P2</b>. Swipe up or down to set the number of players (1 to 6) and tap the number to confirm, then tap the blinking green 2×2 square to deal. The same setting is at the top right of the status screen above.</li>
@@ -478,6 +502,7 @@
       </section>
       <section data-game="stack">
         <h2>Stack: how to play</h2>
+        <p class="about"><a href="https://en.wikipedia.org/wiki/Tetris" target="_blank" rel="noopener">Tetris</a> inspired game.</p>
         <p>Stand at the <b>left end</b> of the LinnStrument. The well runs away from you: its bottom is next to column 1, new pieces appear at the far end. A full line is a column of 8 lights.</p>
         <ul>
           <li><b>Controls</b> are the buttons in column 0 (the left panel):
@@ -529,7 +554,7 @@
   </div>
 </main>
 
-<script src="core/linnstrument.js?v=55"></script>
+<script src="core/linnstrument.js?v=56"></script>
 <script src="core/midihelp.js?v=1"></script>
 <script src="core/audioin.js?v=1"></script>
 <script src="games/pong.js?v=43"></script>
@@ -553,7 +578,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 // The app's version (MAJOR.MINOR.PATCH: a new game or feature raises MINOR, a fix PATCH); see CHANGELOG.md
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 document.querySelectorAll('.ver').forEach(el => { el.textContent = 'v' + VERSION; });
 // Each game owns a fixed slot: 0-7 down column 1 of the title menu (red ... magenta), 8-15 down column 2
 // (the rainbow again). Free slots stay dark.

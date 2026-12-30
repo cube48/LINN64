@@ -3,6 +3,14 @@
 Versions follow MAJOR.MINOR.PATCH: a new game or a noticeable new feature raises MINOR, a fix or small tweak
 raises PATCH, a big change that breaks how people use the app raises MAJOR.
 
+## 1.1.1 (2026-12-30)
+
+- Simulator: the column 0 buttons are smaller (a third of a pad high, two thirds wide) and stand further from the
+  playing surface, so they are easier to tell apart from it. The area that reacts to clicks is still a full pad.
+- Each game's info screen and the README say what the game is based on, with links to read more.
+- The page has its own icon in browser tabs and bookmarks: L64 on a C64-blue screen above a rainbow.
+- The About screen links to the source code on GitHub.
+
 ## 1.1.0 (2026-12-29)
 
 - When the LinnStrument does not connect, the status screen says why and lists what to do: MIDI blocked for the

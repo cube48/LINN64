@@ -8,24 +8,24 @@ LinnStrumentalists around the globe. The author of this app is not affiliated wi
 
 ## The games
 
-| Slot | Game | Players | In short |
-|---:|---|---|---|
-| 1 | Pong | 2 | one player at each end of the LinnStrument |
-| 2 | Stack | 1 | at the left end, stacking falling blocks |
-| 3 | Bricks | 1 | at the left end, knocking down a wall of bricks |
-| 4 | Pinball | 1 | at the left end, flippers on the red pads of column 1 |
-| 5 | Rocket | 1 | in front, shooting down aliens |
-| 6 | Gems | 1 | in front, swapping gems into lines of three |
-| 7 | Echo | 1 | in front, playing back melodies |
-| 8 | Dream | – | not a game: an ever-changing meditation visualiser, optionally following music |
-| 9 | Snake | 1 | in front, steering a growing snake |
-| 10 | Pool | 1–2 | in front, potting balls on a small pool table |
-| 11 | Golf | 1–6 | in front, 8 to 16 holes of golf |
-| 12 | Memo | 1–6 | in front, finding pairs of colors |
-| 13 | Blast | 1 | in front, shooting colors into groups of three |
-| 14 | Code | 1 | in front, cracking a hidden code of four colors (Mastermind rules) |
-| 15 | Gomoku | 2 | in front, four (or five) in a row in the players' own colors; dice decide who starts |
-| 16 | Bands | – | not a game: a spectrum visualiser for the sound of another browser tab or a microphone |
+| Slot | Game | About | Players | How you play |
+|---:|---|---|---|---|
+| 1 | Pong | classic [Pong](https://en.wikipedia.org/wiki/Pong) game | 2 | one player at each end of the LinnStrument |
+| 2 | Stack | [Tetris](https://en.wikipedia.org/wiki/Tetris) inspired game | 1 | at the left end, stacking falling blocks |
+| 3 | Bricks | [Arkanoid](https://en.wikipedia.org/wiki/Arkanoid) inspired game | 1 | at the left end, knocking down a wall of bricks |
+| 4 | Pinball | simple [pinball](https://en.wikipedia.org/wiki/Pinball) game | 1 | at the left end, flippers on the red pads of column 1 |
+| 5 | Rocket | simple generic space rocket shooter, vaguely inspired by [Space Invaders](https://en.wikipedia.org/wiki/Space_Invaders) | 1 | in front, shooting down aliens |
+| 6 | Gems | [Bejeweled](https://en.wikipedia.org/wiki/Bejeweled_%28video_game%29) inspired game (similar to Candy Crush) | 1 | in front, swapping gems into lines of three |
+| 7 | Echo | [Simon](https://en.wikipedia.org/wiki/Simon_%28game%29) inspired game | 1 | in front, playing back melodies |
+| 8 | Dream | just a color light pattern generator with optional sound input | – | not a game: ever-changing patterns for meditation |
+| 9 | Snake | [Snake](https://en.wikipedia.org/wiki/Snake_%28video_game_genre%29) game | 1 | in front, steering a growing snake |
+| 10 | Pool | rather a proof of concept, an adaptation of classic pool | 1–2 | in front, potting balls on a small pool table |
+| 11 | Golf | [mini-golf](https://en.wikipedia.org/wiki/Miniature_golf) game | 1–6 | in front, 8 to 16 holes |
+| 12 | Memo | [Concentration](https://en.wikipedia.org/wiki/Concentration_%28card_game%29) inspired game, sometimes called Memory | 1–6 | in front, finding pairs of colors |
+| 13 | Blast | the author's own mashup of several stacking and blasting games | 1 | in front, shooting colors into groups of three |
+| 14 | Code | [Master Mind](https://en.wikipedia.org/wiki/Mastermind_%28board_game%29) inspired game | 1 | in front, cracking a hidden code of four colors |
+| 15 | Gomoku | [Gomoku](https://en.wikipedia.org/wiki/Gomoku) inspired game | 2 | in front, four (or five) in a row in the players' own colors; dice decide who starts |
+| 16 | Bands | [real-time frequency bands analyzer](https://en.wikipedia.org/wiki/Real-time_analyzer) for the LinnStrument, needs sound input | – | not a game: shows the sound of another browser tab or a microphone |
 
 Each game's rules and controls are on the page, next to the simulated LinnStrument.
 
@@ -84,6 +84,7 @@ then open <http://localhost:8642>.
 CHANGELOG.md            what changed in each version
 LICENSE                 the MIT License
 index.html              the page: case, cartridges, status screen, simulator, help for every game
+favicon.*, apple-touch-icon.png   the icon for browser tabs, bookmarks and home screens
 core/linnstrument.js    shared core: MIDI link and device handling (firmware 2.3.x and 2.4.x), the LED surface,
                         pixel font, menus, start button, setup screens, sound effects, the simulator and the host
 core/midihelp.js        help when the LinnStrument does not connect, and the MIDI report

@@ -713,19 +713,19 @@ const LS = (() => {
       const surf = this.ui.surfaceEl, zones = this.ui.zonesEl;
       surf.innerHTML = ''; this.cellEls = [];
       surf.classList.toggle('rotated', rot);
-      // Every cell has a fixed place in the grid. Column 0 (the control switches) sits behind a narrow gap track.
+      // Every cell has a fixed place in the grid. Column 0 (the control switches) sits behind a gap track.
       if (rot) {
         // Seen from the left end: the instrument's right end is at the top, row 7 is on the left.
         const size = clamp(Math.floor((window.innerHeight * 0.82 - 40) / g.cols), 16, 30) + 'px';
         surf.style.gridTemplateColumns = `repeat(${ROWS}, ${size})`;
-        surf.style.gridTemplateRows = `repeat(${g.N}, ${size}) 4px ${size}`;
+        surf.style.gridTemplateRows = `repeat(${g.N}, ${size}) 12px ${size}`;
         surf.style.maxWidth = '';
         this.place = (c, r) => [ROWS - r, c === 0 ? g.N + 2 : g.N - c + 1];
         zones.innerHTML = ''; zones.style.display = 'none';
       } else {
-        const tracks = `minmax(0,1fr) 6px repeat(${g.N}, minmax(0,1fr))`;
+        const tracks = `minmax(0,1fr) 16px repeat(${g.N}, minmax(0,1fr))`;
         surf.style.gridTemplateColumns = tracks; surf.style.gridTemplateRows = '';
-        surf.style.maxWidth = (g.cols * 44 + 52) + 'px';
+        surf.style.maxWidth = (g.cols * 44 + 62) + 'px';
         this.place = (c, r) => [c === 0 ? 1 : c + 2, ROWS - r];
         zones.style.display = ''; zones.style.gridTemplateColumns = tracks; zones.style.setProperty('--cols', g.N + 1.3);
         zones.style.maxWidth = surf.style.maxWidth;
@@ -746,7 +746,7 @@ const LS = (() => {
     addCell(c, r) {
       const d = document.createElement('div');
       const z = this.game.cellZone(c, r);
-      d.className = `cell${z ? ' z-' + z : ''}` + (c === 0 && r === 0 ? ' gs' : '');
+      d.className = `cell${z ? ' z-' + z : ''}` + (c === 0 ? ' c0' : '') + (c === 0 && r === 0 ? ' gs' : '');
       d.dataset.c = c; d.dataset.r = r;
       const [gc, gr] = this.place(c, r);
       d.style.gridColumn = gc; d.style.gridRow = gr;

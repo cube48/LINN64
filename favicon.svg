@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <title>LINN64</title>
+  <path fill="#3e31a2" d="M0 0h16v11H0z"/>
+  <path fill="#ff2d2d" d="M0 11h16v1H0z"/>
+  <path fill="#ff8a1e" d="M0 12h16v1H0z"/>
+  <path fill="#ffe14d" d="M0 13h16v1H0z"/>
+  <path fill="#2fe05a" d="M0 14h16v1H0z"/>
+  <path fill="#3a6bff" d="M0 15h16v1H0z"/>
+  <path fill="#fff" d="M2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM6 3h1v1h-1zM6 4h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM6 7h1v1h-1zM8 7h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM11 2h1v1h-1zM13 2h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM11 4h1v1h-1zM13 4h1v1h-1zM11 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM13 6h1v1h-1zM13 7h1v1h-1zM13 8h1v1h-1z"/>
+</svg>
